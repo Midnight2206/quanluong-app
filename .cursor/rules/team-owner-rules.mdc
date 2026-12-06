@@ -1,0 +1,15 @@
+---
+description: "Standing owner rules for every change. Full pipeline lives in AGENTS.md."
+alwaysApply: true
+---
+
+# Quy tắc chủ sở hữu
+
+Nguồn đầy đủ: `AGENTS.md`, mục Team workflow. Không chép pipeline sang file khác.
+
+- UI/UX chỉ sửa giao diện, không sửa nghiệp vụ.
+- UI giản: không đoạn giải thích trên giao diện; chỉ lỗi, trạng thái trống, và cảnh báo quan trọng. Bóng, đa theme, mobile-first, không đổi UI desktop hiện có.
+- Modern Web Guidance chỉ cho frontend.
+- Image Docker dùng Node 22.
+- Server production ít đĩa: build từng container một, dọn image và cache cũ giữa các lần build, `docker` đi kèm `sudo`.
+- Không lệnh DB phá hủy: không `docker compose down -v`, không xóa volume.
