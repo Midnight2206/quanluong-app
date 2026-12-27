@@ -100,6 +100,7 @@ export function NotificationBell() {
         data-local-scroll="true"
         className={cn(
           "absolute right-0 top-[calc(100%+0.75rem)] z-30 w-[min(22rem,calc(100vw-2rem))] rounded-xl border bg-card p-3 shadow-float transition duration-150",
+          "max-lg:fixed max-lg:left-2 max-lg:right-2 max-lg:top-[4.5rem] max-lg:w-auto",
           open
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none -translate-y-2 opacity-0",
