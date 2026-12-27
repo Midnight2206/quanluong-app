@@ -414,6 +414,13 @@ async function upsertKitchenReceiptUnitSelfLines(
     });
   });
 
+  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  queueKitchenNotify({
+    unitId: ownerUnitId,
+    dateYmd: receiptDate,
+    actorUserId: userId,
+    kind: "receipt",
+  });
   return mapReceiptSlip(slip);
 }
 

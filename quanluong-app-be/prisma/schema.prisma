@@ -188,6 +188,8 @@ model User {
   ledgerAssistantUsages                  LedgerAssistantUsage[]
   lttpSupplierLinks UserLttpSupplier[]
   baApiTokensCreated BaApiToken[] @relation("BaApiTokenCreatedBy")
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsActed    Notification[] @relation("NotificationActor")
 
   @@index([typeId])
   @@index([unitId])
@@ -708,6 +710,7 @@ model Unit {
   baUnitProfiles            BaUnitProfile[]
   baApiTokens               BaApiToken[]
   baProposals               BaProposal[]
+  notifications             Notification[]
 
   @@index([parentId])
   @@index([path])
@@ -2076,6 +2079,30 @@ model UsageEvent {
   @@index([unitId, occurredAt])
   @@index([userId, occurredAt])
   @@index([occurredAt])
+}
+
+/// Thông báo trong app. Mỗi hàng thuộc đúng một người nhận.
+model Notification {
+  id              Int       @id @default(autoincrement())
+  recipientUserId Int
+  actorUserId     Int?
+  unitId          Int?
+  type            String    @db.VarChar(64)
+  severity        String    @db.VarChar(16)
+  title           String    @db.VarChar(191)
+  body            String    @db.VarChar(500)
+  href            String?   @db.VarChar(255)
+  dedupeKey       String?   @db.VarChar(191)
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
+  recipient       User      @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           User?     @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  unit            Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@unique([recipientUserId, dedupeKey])
+  @@index([recipientUserId, createdAt])
+  @@index([recipientUserId, readAt])
+  @@index([unitId])
 }
 
 /// Tổng thời gian sử dụng theo người dùng/ngày (giờ VN).

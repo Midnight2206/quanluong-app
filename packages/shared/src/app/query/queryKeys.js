@@ -28,6 +28,11 @@ export const qk = {
     users: () => ["auditLogs", "users"],
     change: (id) => ["auditLogs", "change", String(id)],
   },
+  notifications: {
+    root: ["notifications"],
+    list: () => ["notifications", "list"],
+    unread: () => ["notifications", "unread"],
+  },
   baProfiles: {
     root: ["baProfiles"],
     latest: () => ["baProfiles", "latest"],

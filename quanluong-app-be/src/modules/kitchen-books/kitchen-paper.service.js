@@ -281,6 +281,13 @@ async function putPaperReceipt(body, userId, scope, effectiveUnitIds, dataScope)
       });
     }
   });
+  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  queueKitchenNotify({
+    unitId: ownerUnitId,
+    dateYmd: body.date,
+    actorUserId: userId,
+    kind: "receipt",
+  });
   return getPaperReceipt({ unitId: ownerUnitId, date: body.date }, scope, effectiveUnitIds, dataScope);
 }
 
@@ -379,6 +386,13 @@ async function putPaperIssue(body, userId, scope, effectiveUnitIds, dataScope) {
       });
     }
   });
+  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  queueKitchenNotify({
+    unitId: ownerUnitId,
+    dateYmd: body.date,
+    actorUserId: userId,
+    kind: "issue",
+  });
   return getPaperIssue({ unitId: ownerUnitId, date: body.date }, scope, effectiveUnitIds, dataScope);
 }
 
@@ -392,10 +406,7 @@ function catalogFromLine(line, sortBase) {
   };
 }
 
-async function getPaperStock(query, scope, effectiveUnitIds, dataScope) {
-  const unitId = Number(query.unitId);
-  assertDay(unitId, scope, effectiveUnitIds, dataScope);
-  const month = query.month;
+async function computePaperStock(unitId, month) {
   const monthDates = daysOfMonth(month);
   const monthEnd = parseDateOnly(monthDates[monthDates.length - 1]);
   const receipts = await prisma.kitchenReceiptSlip.findMany({
@@ -461,6 +472,12 @@ async function getPaperStock(query, scope, effectiveUnitIds, dataScope) {
     canDeclareOpening: canDeclareOpeningStock(slipCount),
     openingLines: opening.lines,
   };
+}
+
+async function getPaperStock(query, scope, effectiveUnitIds, dataScope) {
+  const unitId = Number(query.unitId);
+  assertDay(unitId, scope, effectiveUnitIds, dataScope);
+  return computePaperStock(unitId, query.month);
 }
 
 async function countKitchenSlips(unitId) {
@@ -569,6 +586,7 @@ export {
   getPaperIssue,
   getPaperOpening,
   getPaperReceipt,
+  computePaperStock,
   getPaperStock,
   loadMealSlipLines,
   putPaperIssue,

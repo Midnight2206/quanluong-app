@@ -55,6 +55,7 @@ const PERMISSIONS = {
   CHUNG_TU_PDF_TEMPLATES_MANAGE: "chungTu.pdfTemplates.manage",
   AUDIT_LOGS_READ: "auditLogs.read",
   AUDIT_LOGS_EXPORT: "auditLogs.export",
+  NOTIFICATIONS_BROADCAST: "notifications.broadcast",
 };
 
 export { PERMISSIONS };

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Bell,
   ChevronDown,
   LogIn,
   LogOut,
@@ -21,6 +20,7 @@ import { resolveMediaUrl } from "@/utils/runtimeEnv";
 import { ThemePicker } from "@/components/common/ThemeToggle";
 import { useChatDockOptional } from "@/contexts/ChatDockContext";
 import { useNetworkStatus } from "@/offline/hooks/useNetworkStatus.js";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 
 export function AppHeader() {
   const router = useRouter();
@@ -63,13 +63,7 @@ export function AppHeader() {
       </div>
 
       <div className="flex items-center gap-2 ml-auto sm:gap-3" ref={menuRef}>
-        <button
-          type="button"
-          aria-label="Thông báo"
-          className="inline-flex items-center justify-center w-10 h-10 transition-colors duration-150 rounded-full text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"
-        >
-          <Bell className="w-5 h-5" aria-hidden />
-        </button>
+        <NotificationBell />
         {user && chatDock ? (
           <button
             type="button"

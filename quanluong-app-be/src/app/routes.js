@@ -21,6 +21,7 @@ import { systemInfraRouter } from "../modules/system-infra/system-infra.routes.j
 import { lttpSupplierRouter } from "../modules/lttp-supplier/lttp-supplier.routes.js";
 import { baProfilesRouter } from "../modules/ba-profiles/ba-profiles.routes.js";
 import { auditLogsRouter } from "../modules/audit-logs/audit-logs.routes.js";
+import { notificationsRouter } from "../modules/notifications/notifications.routes.js";
 import { dshInternalRouter } from "../modules/ai-gateway/tools.routes.js";
 import { respondSuccess } from "../shared/utils/responders.js";
 
@@ -59,6 +60,7 @@ router.use("/system-infra", systemInfraRouter);
 router.use("/lttp-supplier", lttpSupplierRouter);
 router.use("/ba", baProfilesRouter);
 router.use("/audit-logs", auditLogsRouter);
+router.use("/notifications", notificationsRouter);
 /** Cùng handler — tương thích client/clone cũ gọi `/api/lrtp/*` sau khi đã deploy code mới. */
 router.use("/lrtp", lttpRouter);
 
