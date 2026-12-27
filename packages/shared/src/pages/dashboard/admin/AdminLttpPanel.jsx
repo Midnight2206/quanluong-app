@@ -1524,10 +1524,6 @@ export function AdminLttpPanel({
 
               {sub === "newtable" && canPWrite ? (
                 <form data-local-commit-form="true" onSubmit={onSavePriceTable} className="space-y-3">
-                  <p className="text-[11px] leading-snug text-muted-foreground">
-                    Mỗi lần lưu tạo hoặc ghi đè bảng giá cho <span className="font-medium text-foreground">một ngày áp dụng</span>.
-                    Ngày không cập nhật vẫn dùng bản gần nhất trước đó.
-                  </p>
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="text-xs">
                       Nhóm
@@ -1688,12 +1684,6 @@ export function AdminLttpPanel({
 
               {sub === "import" && canPWrite ? (
                 <form data-local-commit-form="true" onSubmit={onImport} className="max-w-xl space-y-3 text-xs">
-                  <p className="text-[11px] leading-snug text-muted-foreground">
-                    Một sheet «BangGia»: dòng 1 là tiêu đề; bắt buộc có cột <span className="font-medium">Mã</span> và{" "}
-                    <span className="font-medium">Đơn giá</span>. Cột <span className="font-medium">Tên nhóm</span> có
-                    danh sách chọn theo nhóm đang hiệu lực — điền đúng tên (hoặc để trống = nhóm Khác). Dòng có{" "}
-                    <span className="font-medium">Mã</span> mới sẽ tự tạo mặt hàng.
-                  </p>
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="min-w-[10rem] flex-1 space-y-0.5">
                       Ngày áp dụng (mẫu + nhập)
