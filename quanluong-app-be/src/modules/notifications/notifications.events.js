@@ -251,6 +251,77 @@ function queueKitchenNotify(payload) {
   scheduleNotify(() => notifyAfterKitchenChange(payload));
 }
 
+function slipCreatedBody({ dateYmd, slipNo, note }) {
+  const noteText = String(note || "").trim();
+  return noteText
+    ? `Ngày ${dateYmd}, số phiếu ${slipNo}. ${noteText}`
+    : `Ngày ${dateYmd}, số phiếu ${slipNo}.`;
+}
+
+async function notifyLevel2SlipCreated(
+  { unitId, dateYmd, slipNo, note, href, actorUserId, title },
+  db = defaultPrisma,
+) {
+  const unit = await db.unit.findUnique({
+    where: { id: Number(unitId) },
+    select: { id: true, depth: true },
+  });
+  if (!unit || Number(unit.depth) === 0) {
+    return [];
+  }
+  const users = await listActiveUnitUsers(unit.id, db);
+  return createForRecipients(
+    users,
+    {
+      type: NOTIFICATION_TYPES.SLIP_CREATED,
+      severity: NOTIFICATION_SEVERITY.INFO,
+      title: title || "Phiếu mới",
+      body: slipCreatedBody({ dateYmd, slipNo, note }),
+      href,
+      unitId: unit.id,
+      actorUserId,
+    },
+    db,
+  );
+}
+
+function queueLevel2SlipCreated(payload) {
+  scheduleNotify(() => notifyLevel2SlipCreated(payload));
+}
+
+async function notifyPriceChanged({ storageUnitId, actorUserId, changes }, db = defaultPrisma) {
+  if (!changes?.length) return [];
+  const users = await listActiveUnitUsers(storageUnitId, db);
+  const admins = users.filter((user) => user?.type?.name === "admin" || user?.type?.name === "superadmin");
+  const created = [];
+  for (const change of changes) {
+    const commodity = await db.lttpCommodity.findUnique({
+      where: { id: Number(change.commodityId) },
+      select: { id: true, code: true, name: true },
+    });
+    const label = commodity ? `${commodity.code} ${commodity.name}` : `Mặt hàng #${change.commodityId}`;
+    const rows = await createForRecipients(
+      admins,
+      {
+        type: NOTIFICATION_TYPES.PRICE_CHANGED,
+        severity: NOTIFICATION_SEVERITY.INFO,
+        title: "Đổi giá mặt hàng",
+        body: `${label}: ${change.previousPrice ?? "—"} → ${change.newPrice} (áp dụng ${change.effectiveDate}).`,
+        href: `/dashboard/lttp/items?commodityId=${change.commodityId}`,
+        unitId: Number(storageUnitId),
+        actorUserId,
+      },
+      db,
+    );
+    created.push(...rows);
+  }
+  return created;
+}
+
+function queuePriceChangeNotify(payload) {
+  scheduleNotify(() => notifyPriceChanged(payload));
+}
+
 export {
   notifySlipPending,
   notifySlipApproved,
@@ -258,6 +329,10 @@ export {
   notifyStockFromPaperDay,
   notifyAfterKitchenChange,
   queueKitchenNotify,
+  notifyLevel2SlipCreated,
+  queueLevel2SlipCreated,
+  notifyPriceChanged,
+  queuePriceChangeNotify,
   stockAlertsFromDay,
   ymdOf,
 };

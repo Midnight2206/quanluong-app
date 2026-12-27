@@ -6,6 +6,27 @@ const commodityQuerySchema = z.object({
   unitId: z.coerce.number().int().positive(),
 });
 
+const priceBoardQuerySchema = z.object({
+  unitId: z.coerce.number().int().positive(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional(),
+  groupId: z.coerce.number().int().positive().optional(),
+  supplierId: z.coerce.number().int().positive().optional(),
+  name: z.string().max(255).optional(),
+  code: z.string().max(64).optional(),
+});
+
+const itemManageQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional(),
+});
+
+const patchItemPriceBodySchema = z.object({
+  unitPrice: z.coerce.number().finite().min(0),
+  partnerUnitPrice: z.coerce.number().finite().min(0).optional().nullable(),
+  defaultSupplierId: z.coerce.number().int().positive().nullable().optional(),
+  effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+  confirmOverwrite: z.boolean().optional(),
+});
+
 const commodityParamsSchema = z.object({
   id: idParam,
 });
@@ -48,6 +69,7 @@ const createPriceTableBodySchema = z.object({
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
   note: z.string().max(500).optional().nullable(),
   rows: z.array(priceRowSchema).min(1),
+  confirmOverwrite: z.boolean().optional(),
 });
 
 const patchPriceTableBodySchema = z
@@ -443,6 +465,9 @@ const patchLttpSupplierBodySchema = z.object({
 export {
   commodityParamsSchema,
   commodityQuerySchema,
+  priceBoardQuerySchema,
+  itemManageQuerySchema,
+  patchItemPriceBodySchema,
   createCommodityBodySchema,
   createFoodGroupBodySchema,
   dailyOrderSummaryQuerySchema,

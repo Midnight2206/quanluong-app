@@ -139,6 +139,7 @@ export const ROUTE_ACCESS_KEYS = Object.freeze(Object.keys(ROUTE_ACCESS_RULES));
 export const DASHBOARD_LTTP_SUB_ACCESS_KEY = Object.freeze({
   "food-groups": "dashboard-lttp-food-groups",
   commodities: "dashboard-lttp-commodities",
+  items: "dashboard-lttp-price-tables",
   suppliers: "dashboard-lttp-suppliers",
   tables: "dashboard-lttp-price-tables",
   effective: "dashboard-lttp-effective",

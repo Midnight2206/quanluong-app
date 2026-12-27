@@ -44,6 +44,9 @@ import {
   getRecipientDefaultUserByUnitController,
   importPriceTableController,
   listCommoditiesController,
+  listPriceBoardController,
+  getItemManageController,
+  patchItemPriceController,
   listLttpSuppliersController,
   listFoodGroupsCatalogController,
   listFoodGroupsController,
@@ -85,6 +88,9 @@ import { LTTP_ROUTE_DEFINITIONS } from "./lttp.route-definitions.js";
 import {
   commodityParamsSchema,
   commodityQuerySchema,
+  priceBoardQuerySchema,
+  itemManageQuerySchema,
+  patchItemPriceBodySchema,
   createCommodityBodySchema,
   createLttpSupplierBodySchema,
   createFoodGroupBodySchema,
@@ -565,6 +571,30 @@ lttpRouter.get(
   unitDataScopeMiddleware({ dataKind: LTTP_COMM }),
   permissionMiddleware([routePermissions.listCommodities]),
   asyncHandler(listCommoditiesController),
+);
+
+lttpRouter.get(
+  "/commodities/price-board",
+  validateRequest({ query: priceBoardQuerySchema }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM }),
+  permissionMiddleware([routePermissions.listPriceBoard]),
+  asyncHandler(listPriceBoardController),
+);
+
+lttpRouter.get(
+  "/commodities/:id/manage",
+  validateRequest({ params: commodityParamsSchema, query: itemManageQuerySchema }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM, recordIdParam: "id" }),
+  permissionMiddleware([routePermissions.getItemManage]),
+  asyncHandler(getItemManageController),
+);
+
+lttpRouter.patch(
+  "/commodities/:id/price",
+  validateRequest({ params: commodityParamsSchema, body: patchItemPriceBodySchema }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM, recordIdParam: "id" }),
+  permissionMiddleware([routePermissions.patchItemPrice]),
+  asyncHandler(patchItemPriceController),
 );
 
 lttpRouter.get(

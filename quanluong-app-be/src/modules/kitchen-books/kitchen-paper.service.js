@@ -281,13 +281,30 @@ async function putPaperReceipt(body, userId, scope, effectiveUnitIds, dataScope)
       });
     }
   });
-  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  const { queueKitchenNotify, queueLevel2SlipCreated } = await import("../notifications/notifications.events.js");
   queueKitchenNotify({
     unitId: ownerUnitId,
     dateYmd: body.date,
     actorUserId: userId,
     kind: "receipt",
   });
+  if (!existing) {
+    const created = await prisma.kitchenReceiptSlip.findUnique({
+      where: { unitId_receiptDate: { unitId: ownerUnitId, receiptDate: parseDateOnly(body.date) } },
+      select: { id: true, slipNo: true, note: true },
+    });
+    if (created) {
+      queueLevel2SlipCreated({
+        unitId: ownerUnitId,
+        dateYmd: body.date,
+        slipNo: created.slipNo,
+        note: created.note || body.note,
+        href: `/so-sach-bep-an?tab=phieu-nhap-kho&date=${body.date}&ngay=${body.date}`,
+        actorUserId: userId,
+        title: "Phiếu nhập kho mới",
+      });
+    }
+  }
   return getPaperReceipt({ unitId: ownerUnitId, date: body.date }, scope, effectiveUnitIds, dataScope);
 }
 
@@ -356,6 +373,10 @@ async function putPaperIssue(body, userId, scope, effectiveUnitIds, dataScope) {
     }))
     .filter((line) => issueQty(line) !== 0);
   await assertCommodities(lines.map((line) => line.commodityId), dataScope.storageUnitId);
+  const existingIssue = await prisma.kitchenIssueSlip.findUnique({
+    where: { unitId_issueDate: { unitId: ownerUnitId, issueDate: parseDateOnly(body.date) } },
+    select: { id: true },
+  });
   await prisma.$transaction(async (tx) => {
     const header = await ensureIssueHeader(tx, ownerUnitId, body.date, userId);
     await tx.kitchenIssueSlip.update({
@@ -386,13 +407,30 @@ async function putPaperIssue(body, userId, scope, effectiveUnitIds, dataScope) {
       });
     }
   });
-  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  const { queueKitchenNotify, queueLevel2SlipCreated } = await import("../notifications/notifications.events.js");
   queueKitchenNotify({
     unitId: ownerUnitId,
     dateYmd: body.date,
     actorUserId: userId,
     kind: "issue",
   });
+  if (!existingIssue) {
+    const created = await prisma.kitchenIssueSlip.findUnique({
+      where: { unitId_issueDate: { unitId: ownerUnitId, issueDate: parseDateOnly(body.date) } },
+      select: { slipNo: true, note: true },
+    });
+    if (created) {
+      queueLevel2SlipCreated({
+        unitId: ownerUnitId,
+        dateYmd: body.date,
+        slipNo: created.slipNo,
+        note: created.note || body.reason,
+        href: `/so-sach-bep-an?tab=phieu-xuat-kho&date=${body.date}&ngay=${body.date}`,
+        actorUserId: userId,
+        title: "Phiếu xuất kho mới",
+      });
+    }
+  }
   return getPaperIssue({ unitId: ownerUnitId, date: body.date }, scope, effectiveUnitIds, dataScope);
 }
 

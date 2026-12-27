@@ -36,6 +36,7 @@ const dashboardCard = "space-y-2 !p-3 sm:!p-4";
 const LTTP_SUB_ORDER = [
   "food-groups",
   "commodities",
+  "items",
   "suppliers",
   "tables",
   "effective",

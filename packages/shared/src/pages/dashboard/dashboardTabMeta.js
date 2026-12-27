@@ -2,6 +2,7 @@
 export const DASHBOARD_LTTP_SUB_PATHS = [
   "food-groups",
   "commodities",
+  "items",
   "suppliers",
   "tables",
   "effective",

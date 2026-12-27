@@ -140,22 +140,28 @@ async function findDay(unitId, ledgerDate) {
 }
 
 async function loadPriceRows(storageUnitId, ledgerDate) {
-  const table = await prisma.lttpPriceTable.findFirst({
-    where: { unitId: storageUnitId, effectiveDate: { lte: ledgerDate } },
-    orderBy: { effectiveDate: "desc" },
-    include: { rows: { include: { commodity: true } } },
+  const { lookupPricesAsOf, historyYmd } = await import("../lttp/lttp-price-history.js");
+  const winners = await lookupPricesAsOf(prisma, { storageUnitId, asOfDate: ledgerDate });
+  const commodities = await prisma.lttpCommodity.findMany({
+    where: { unitId: storageUnitId, id: { in: [...winners.keys()] } },
+    select: { id: true, name: true, measureUnit: true },
   });
-  const priceRows = (table?.rows || []).map((row) => ({
-    commodityId: row.commodityId,
-    name: row.commodity?.name ?? "",
-    measureUnit: row.commodity?.measureUnit ?? "",
+  const byId = new Map(commodities.map((row) => [row.id, row]));
+  const priceRows = [...winners.entries()].map(([commodityId, row]) => ({
+    commodityId,
+    name: byId.get(commodityId)?.name ?? "",
+    measureUnit: byId.get(commodityId)?.measureUnit ?? "",
     unitPrice: row.unitPrice == null ? null : dec(row.unitPrice),
     tgsxPrice: row.tgsxPrice == null ? null : dec(row.tgsxPrice),
   }));
+  const latestDate = [...winners.values()]
+    .map((row) => historyYmd(row.effectiveDate))
+    .sort()
+    .at(-1);
   return {
-    priceTablePresent: Boolean(table),
-    priceTable: table
-      ? { id: table.id, effectiveDate: ymd(table.effectiveDate) }
+    priceTablePresent: winners.size > 0,
+    priceTable: winners.size
+      ? { id: null, effectiveDate: latestDate || ymd(ledgerDate) }
       : null,
     priceRows,
   };

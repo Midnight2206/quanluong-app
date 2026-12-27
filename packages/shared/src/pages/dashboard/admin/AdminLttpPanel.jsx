@@ -50,6 +50,7 @@ import { notifyError, notifySuccess } from "@/services/notify";
 import { cn } from "@/utils/cn";
 import { toSortedCopy } from "@/utils/toSortedCopy";
 import { formatVnd } from "@/utils/formatVnd";
+import { LttpItemManagePanel } from "./LttpItemManagePanel";
 import { LttpAiAutoAcceptCard } from "./LttpAiAutoAcceptCard";
 import { LttpWarehouseBuyerCard } from "./LttpWarehouseBuyerCard";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
@@ -324,6 +325,14 @@ export function AdminLttpPanel({
   const [ptDate, setPtDate] = useState(() => localYmd());
   const [ptNote, setPtNote] = useState("");
   const [ptRows, setPtRows] = useState([]);
+  const [ptFilterGroup, setPtFilterGroup] = useState("");
+  const [ptFilterSupplier, setPtFilterSupplier] = useState("");
+  const [ptFilterName, setPtFilterName] = useState("");
+  const [ptFilterCode, setPtFilterCode] = useState("");
+  const [ptFilterOn, setPtFilterOn] = useState(false);
+  const [importChanges, setImportChanges] = useState(null);
+  const [importChangesOpen, setImportChangesOpen] = useState(false);
+  const [historyCommodityId, setHistoryCommodityId] = useState(null);
   /** Tránh reset toàn bộ lưới giá khi RTK refetch `commodities` (mất focus / xóa đang gõ). */
   const priceGridUnitRef = useRef(null);
   const priceGridPrevPtDateRef = useRef(null);
@@ -803,11 +812,24 @@ export function AdminLttpPanel({
 
   async function onSavePriceTable(e) {
     e.preventDefault();
-    if (!selectedUnitId || !ptRows.length) {
-      notifyError("Không có dòng giá.");
+    if (!selectedUnitId || !ptFilterOn) {
+      notifyError("Lọc mặt hàng trước khi lưu.");
       return;
     }
+    const visibleIds = new Set(
+      ptRows
+        .filter((r) => {
+          const commodity = commodities.find((c) => c.id === r.commodityId);
+          if (ptFilterGroup && Number(commodity?.groupId) !== Number(ptFilterGroup)) return false;
+          if (ptFilterSupplier && Number(commodity?.defaultLttpSupplier?.id) !== Number(ptFilterSupplier)) return false;
+          if (ptFilterName.trim() && !String(r.name || "").toLowerCase().includes(ptFilterName.trim().toLowerCase())) return false;
+          if (ptFilterCode.trim() && !String(r.code || "").toLowerCase().includes(ptFilterCode.trim().toLowerCase())) return false;
+          return true;
+        })
+        .map((r) => r.commodityId),
+    );
     const rows = ptRows
+      .filter((r) => visibleIds.has(r.commodityId))
       .map((r) => ({
         commodityId: r.commodityId,
         unitPrice: Number(r.unitPrice),
@@ -821,15 +843,37 @@ export function AdminLttpPanel({
       notifyError("Cần ít nhất một dòng có đơn giá.");
       return;
     }
-    try {
+    if (!ptDate) {
+      notifyError("Chọn ngày áp dụng.");
+      return;
+    }
+    const save = async (confirmOverwrite) => {
       await createPriceTable({
         unitId: selectedUnitId,
         effectiveDate: ptDate,
         note: ptNote.trim() || null,
         rows,
+        confirmOverwrite,
       }).unwrap();
+    };
+    try {
+      await save(false);
       notifySuccess("Đã lưu bảng giá cho ngày áp dụng.");
     } catch (err) {
+      const conflicts = err?.data?.error?.details?.conflicts || err?.data?.details?.conflicts;
+      if (err?.status === 409 && conflicts?.length) {
+        const ok = window.confirm(
+          `Đã có giá ngày ${ptDate} cho ${conflicts.map((row) => row.code).join(", ")}. Ghi đè?`,
+        );
+        if (!ok) return;
+        try {
+          await save(true);
+          notifySuccess("Đã lưu bảng giá cho ngày áp dụng.");
+        } catch (retryErr) {
+          notifyError(retryErr?.data?.message || "Không lưu được.");
+        }
+        return;
+      }
       notifyError(err?.data?.message || "Không lưu được.");
     }
   }
@@ -856,16 +900,42 @@ export function AdminLttpPanel({
       notifyError("Chọn file Excel.");
       return;
     }
-    try {
-      await importPrice({
+    if (!impDate) {
+      notifyError("Chọn ngày áp dụng trước khi nhập.");
+      return;
+    }
+    const runImport = async (confirmOverwrite) =>
+      importPrice({
         file: impFile,
         unitId: selectedUnitId,
         effectiveDate: impDate,
         note: impNote.trim() || null,
+        confirmOverwrite,
       }).unwrap();
-      notifySuccess("Đã nhập bảng giá từ Excel.");
+    try {
+      const result = await runImport(false);
+      setImportChanges(result?.changes || []);
+      setImportChangesOpen(true);
+      notifySuccess(`Đã nhập. ${result?.changedCount ?? 0} mặt hàng đổi giá.`);
       setImpFile(null);
     } catch (err) {
+      const conflicts = err?.data?.error?.details?.conflicts || err?.data?.details?.conflicts;
+      if (err?.status === 409 && conflicts?.length) {
+        const ok = window.confirm(
+          `Đã có giá ngày ${impDate} cho ${conflicts.map((row) => row.code).join(", ")}. Ghi đè?`,
+        );
+        if (!ok) return;
+        try {
+          const result = await runImport(true);
+          setImportChanges(result?.changes || []);
+      setImportChangesOpen(true);
+          notifySuccess(`Đã nhập. ${result?.changedCount ?? 0} mặt hàng đổi giá.`);
+          setImpFile(null);
+        } catch (retryErr) {
+          notifyError(retryErr?.data?.message || "Nhập không thành công.");
+        }
+        return;
+      }
       notifyError(err?.data?.message || "Nhập không thành công.");
     }
   }
@@ -905,6 +975,7 @@ export function AdminLttpPanel({
       [
         { id: "food-groups", label: "Nhóm LTTP", show: canManageLttpGroups },
         { id: "commodities", label: "Mặt hàng", show: canCRead && !groupsOnly },
+        { id: "items", label: "Quản lý mặt hàng", show: canPRead && !groupsOnly },
         { id: "suppliers", label: "Đối tác cung cấp", show: canCRead && !groupsOnly },
         { id: "tables", label: "Lịch sử bảng giá", show: canPRead && !groupsOnly },
         { id: "effective", label: "Giá theo ngày", show: canPRead && !groupsOnly },
@@ -1079,6 +1150,10 @@ export function AdminLttpPanel({
                     </table>
                   </StickyResponsiveTable>
                 </div>
+              ) : null}
+
+              {sub === "items" && canPRead ? (
+                <LttpItemManagePanel unitId={selectedUnitId} canWrite={canPWrite} />
               ) : null}
 
               {sub === "commodities" && canCRead ? (
@@ -1455,6 +1530,46 @@ export function AdminLttpPanel({
                   </p>
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="text-xs">
+                      Nhóm
+                      <select className={cn(inputClass, "mt-0.5 block")} value={ptFilterGroup} onChange={(e) => setPtFilterGroup(e.target.value)}>
+                        <option value="">Tất cả</option>
+                        {foodGroups.map((g) => (
+                          <option key={g.id} value={g.id}>{g.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs">
+                      Đối tác mặc định
+                      <select className={cn(inputClass, "mt-0.5 block")} value={ptFilterSupplier} onChange={(e) => setPtFilterSupplier(e.target.value)}>
+                        <option value="">Tất cả</option>
+                        {suppliers.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs">
+                      Tên
+                      <input className={cn(inputClass, "mt-0.5 block")} value={ptFilterName} onChange={(e) => setPtFilterName(e.target.value)} />
+                    </label>
+                    <label className="text-xs">
+                      Mã
+                      <input className={cn(inputClass, "mt-0.5 block")} value={ptFilterCode} onChange={(e) => setPtFilterCode(e.target.value)} />
+                    </label>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-8 text-xs"
+                      onClick={() => {
+                        if (!ptFilterGroup && !ptFilterSupplier && !ptFilterName.trim() && !ptFilterCode.trim()) {
+                          setPtFilterOn(false);
+                          return;
+                        }
+                        setPtFilterOn(true);
+                      }}
+                    >
+                      Lọc
+                    </Button>
+                    <label className="text-xs">
                       Ngày áp dụng
                       <input type="date" className={cn(inputClass, "mt-0.5 block")} value={ptDate} onChange={(e) => setPtDate(e.target.value)} />
                     </label>
@@ -1495,12 +1610,29 @@ export function AdminLttpPanel({
                         </tr>
                       </thead>
                       <tbody>
-                        {ptRows.map((r, i) => {
+                        {(ptFilterOn ? ptRows.filter((r) => {
+                          const commodity = commodities.find((c) => c.id === r.commodityId);
+                          if (ptFilterGroup && Number(commodity?.groupId) !== Number(ptFilterGroup)) return false;
+                          if (ptFilterSupplier && Number(commodity?.defaultLttpSupplier?.id) !== Number(ptFilterSupplier)) return false;
+                          if (ptFilterName.trim() && !String(r.name || "").toLowerCase().includes(ptFilterName.trim().toLowerCase())) return false;
+                          if (ptFilterCode.trim() && !String(r.code || "").toLowerCase().includes(ptFilterCode.trim().toLowerCase())) return false;
+                          return true;
+                        }) : []).map((r) => {
+                          const i = ptRows.findIndex((row) => row.commodityId === r.commodityId);
                           const cur = effectivePriceByCommodityId.get(r.commodityId);
                           return (
                           <tr key={r.commodityId} className="border-b border-border/50">
                             <td className="px-2 py-1 font-mono text-[10px]">{r.code}</td>
-                            <td className="px-2 py-1">{r.name}</td>
+                            <td className="px-2 py-1">
+                              {r.name}
+                              <button
+                                type="button"
+                                className="ml-2 text-[10px] text-primary underline"
+                                onClick={() => setHistoryCommodityId(r.commodityId)}
+                              >
+                                Chi tiết
+                              </button>
+                            </td>
                             <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums text-muted-foreground">
                               {cur != null && cur.unitPrice != null ? formatVnd(cur.unitPrice) : "—"}
                             </td>
@@ -1595,11 +1727,62 @@ export function AdminLttpPanel({
                       onChange={(e) => setImpFile(e.target.files?.[0] ?? null)}
                     />
                   </label>
-                  <Button type="submit" className="gap-1.5 text-xs">
+                  <Button type="submit" className="gap-1.5 text-xs" disabled={!impDate}>
                     <Upload className="size-3.5" aria-hidden />
                     Nhập
                   </Button>
+                  {importChanges ? (
+                    <button
+                      type="button"
+                      className="text-xs text-primary underline"
+                      onClick={() => setImportChangesOpen(true)}
+                    >
+                      {importChanges.length} mặt hàng đổi giá
+                    </button>
+                  ) : null}
                 </form>
+              ) : null}
+
+              {importChanges && importChangesOpen ? (
+                <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" role="presentation">
+                  <button type="button" className="absolute inset-0 bg-background/80" aria-label="Đóng" onClick={() => setImportChangesOpen(false)} />
+                  <div role="dialog" aria-modal="true" aria-labelledby="lttp-import-changes-title" className="relative max-h-[min(92dvh,36rem)] w-full max-w-2xl overflow-auto rounded-t-xl border border-border bg-card p-4 sm:rounded-xl">
+                    <p id="lttp-import-changes-title" className="mb-2 text-sm font-medium">Mặt hàng đổi giá</p>
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="text-[10px] uppercase text-muted-foreground">
+                          <th className="py-1">Mã</th>
+                          <th className="py-1 text-right">Giá cũ</th>
+                          <th className="py-1">Hiệu lực cũ</th>
+                          <th className="py-1 text-right">Giá mới</th>
+                          <th className="py-1">Ngày mới</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importChanges.map((row) => (
+                          <tr key={row.commodityId} className="border-t border-border/50">
+                            <td className="py-1">{row.commodityId}</td>
+                            <td className="py-1 text-right">{row.previousPrice != null ? formatVnd(row.previousPrice) : "—"}</td>
+                            <td className="py-1">{row.previousFrom || "—"}{row.previousTo ? ` → ${row.previousTo}` : ""}</td>
+                            <td className="py-1 text-right">{formatVnd(row.newPrice)}</td>
+                            <td className="py-1">{row.effectiveDate}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <Button type="button" className="mt-3 h-8 text-xs" onClick={() => setImportChangesOpen(false)}>Đóng</Button>
+                  </div>
+                </div>
+              ) : null}
+
+              {historyCommodityId ? (
+                <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+                  <button type="button" className="absolute inset-0 bg-background/80" aria-label="Đóng" onClick={() => setHistoryCommodityId(null)} />
+                  <div role="dialog" aria-modal="true" aria-label="Lịch sử giá" className="relative max-h-[min(92dvh,36rem)] w-full max-w-2xl overflow-auto rounded-t-xl border border-border bg-card p-4 sm:rounded-xl">
+                    <LttpItemManagePanel unitId={selectedUnitId} canWrite={false} commodityId={historyCommodityId} />
+                    <Button type="button" className="mt-3 h-8 text-xs" onClick={() => setHistoryCommodityId(null)}>Đóng</Button>
+                  </div>
+                </div>
               ) : null}
 
               {editId && canCWrite && editingCommodity ? (
