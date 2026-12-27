@@ -166,6 +166,10 @@ async function syncKitchenReceiptOnGuaranteeFromIssueSlips({
   }
 
   const { buckets, issueD } = await aggregateOnGuaranteeFromIssueSlips(rid, dateYmd);
+  const existedBefore = await prisma.kitchenReceiptSlip.findUnique({
+    where: { unitId_receiptDate: { unitId: rid, receiptDate: issueD } },
+    select: { id: true },
+  });
 
   const result = await prisma.$transaction(async (tx) => {
     const slip = await ensureKitchenReceiptSlipHeader(
@@ -203,6 +207,23 @@ async function syncKitchenReceiptOnGuaranteeFromIssueSlips({
 
     return { slipId: slip.id, ownerUnitId: rid, onGuaranteeCount: buckets.size };
   });
+
+  if (!existedBefore && result?.slipId) {
+    const created = await prisma.kitchenReceiptSlip.findUnique({
+      where: { id: result.slipId },
+      select: { slipNo: true, note: true },
+    });
+    const { queueLevel2SlipCreated } = await import("../notifications/notifications.events.js");
+    queueLevel2SlipCreated({
+      unitId: rid,
+      dateYmd,
+      slipNo: created?.slipNo,
+      note: created?.note,
+      href: `/so-sach-bep-an?tab=phieu-nhap-kho&date=${dateYmd}&ngay=${dateYmd}`,
+      actorUserId,
+      title: "Phiếu nhập kho mới",
+    });
+  }
 
   return { ok: true, ...result };
 }

@@ -682,6 +682,11 @@ async function findEffectiveTable(unitId, asOfDate) {
   });
 }
 
+async function historyPriceMap(storageUnitId, asOfDate) {
+  const { lookupPricesAsOf } = await import("./lttp-price-history.js");
+  return lookupPricesAsOf(prisma, { storageUnitId, asOfDate });
+}
+
 /** Bảng giá đối tác (bảng riêng) hiệu lực tại asOfDate — cùng thứ tự ưu tiên ngày như bảng LTTP. */
 async function findEffectivePartnerTable(unitId, asOfDate) {
   return prisma.lttpPartnerPriceTable.findFirst({
@@ -720,7 +725,10 @@ async function buildPriceImportTemplateBuffer({ unitId, date }, scope, effective
   const asOf = parseDateOnly(date);
   const table = await findEffectiveTable(storageUnitId, asOf);
   const partnerTable = await findEffectivePartnerTable(storageUnitId, asOf);
-  const rowByCid = new Map((table?.rows || []).map((r) => [r.commodityId, r]));
+  const historyByCid = await historyPriceMap(storageUnitId, asOf);
+  const rowByCid = new Map(
+    [...historyByCid.entries()].map(([commodityId, row]) => [commodityId, row]),
+  );
   const partnerByCid = new Map(
     (partnerTable?.rows || []).map((r) => [r.commodityId, r.partnerUnitPrice]),
   );
@@ -819,7 +827,7 @@ async function getEffectivePrices({ unitId, date }, scope, effectiveUnitIds, dat
     orderBy: { code: "asc" },
     include: commodityInclude,
   });
-  const rowByCid = new Map((table?.rows || []).map((r) => [r.commodityId, r]));
+  const rowByCid = await historyPriceMap(storageUnitId, asOf);
   return {
     asOfDate: asOf.toISOString().slice(0, 10),
     appliedPriceTableId: table?.id ?? null,
@@ -833,6 +841,9 @@ async function getEffectivePrices({ unitId, date }, scope, effectiveUnitIds, dat
         tgsxPrice: pr?.tgsxPrice != null ? Number(pr.tgsxPrice) : null,
         partnerUnitPrice:
           pr?.partnerUnitPrice != null ? Number(pr.partnerUnitPrice) : null,
+        priceEffectiveDate: pr?.effectiveDate
+          ? new Date(pr.effectiveDate).toISOString().slice(0, 10)
+          : null,
       };
     }),
   };
@@ -1359,6 +1370,19 @@ async function createIssueSlip(payload, userId, scope, effectiveUnitIds, dataSco
     dateYmd: issueD.toISOString().slice(0, 10),
     actorUserId: userId,
   });
+  if (recipientUnitId) {
+    const { queueLevel2SlipCreated } = await import("../notifications/notifications.events.js");
+    const dateYmd = issueD.toISOString().slice(0, 10);
+    queueLevel2SlipCreated({
+      unitId: recipientUnitId,
+      dateYmd,
+      slipNo: slip.slipNo,
+      note: slip.note,
+      href: `/lttp-nhap-xuat?tab=lich-su&date=${dateYmd}&slipId=${slip.id}`,
+      actorUserId: userId,
+      title: "Phiếu xuất LTTP mới",
+    });
+  }
   return { ...mapIssueSlip(slip), ledgerNotices };
 }
 
@@ -2172,7 +2196,7 @@ async function getPriceTableById(id, scope, effectiveUnitIds, dataScope) {
 
 async function createPriceTable(payload, scope, effectiveUnitIds, dataScope) {
   await assertSharedKindWriteAllowed(dataScope);
-  const { unitId, effectiveDate, note, rows } = payload;
+  const { unitId, effectiveDate, note, rows, confirmOverwrite, actorUserId } = payload;
   assertLttpLogicalMatchesDataScope(unitId, dataScope);
   assertUnitIdInScope(unitId, scope);
   assertUnitInEffectiveBranch(unitId, effectiveUnitIds);
@@ -2185,6 +2209,23 @@ async function createPriceTable(payload, scope, effectiveUnitIds, dataScope) {
       code: ERROR_CODES.VALIDATION_ERROR,
     });
   }
+  const { findDateConflicts, lookupPricesAsOf } = await import("./lttp-price-history.js");
+  const conflicts = await findDateConflicts(prisma, {
+    commodityIds: [...new Set(rows.map((x) => x.commodityId))],
+    effectiveDate: ed,
+  });
+  if (conflicts.length && !confirmOverwrite) {
+    throw new AppError({
+      message: "Một số mặt hàng đã có giá đúng ngày áp dụng này.",
+      statusCode: 409,
+      code: ERROR_CODES.CONFLICT,
+      details: { conflicts, needsConfirm: true },
+    });
+  }
+  const previousByCid = await lookupPricesAsOf(prisma, {
+    storageUnitId,
+    asOfDate: ed,
+  });
   const commodityIds = [...new Set(rows.map((x) => x.commodityId))];
   const commodities = await prisma.lttpCommodity.findMany({
     where: { id: { in: commodityIds }, unitId: storageUnitId },
@@ -2228,9 +2269,49 @@ async function createPriceTable(payload, scope, effectiveUnitIds, dataScope) {
             : null,
       })),
     });
+    await tx.lttpCommodityPriceHistory.createMany({
+      data: rows.map((row) => ({
+        commodityId: row.commodityId,
+        unitPrice: String(row.unitPrice),
+        tgsxPrice: row.tgsxPrice != null ? String(row.tgsxPrice) : null,
+        partnerUnitPrice:
+          row.partnerUnitPrice != null && row.partnerUnitPrice !== ""
+            ? String(row.partnerUnitPrice)
+            : null,
+        effectiveDate: ed,
+        changedByUserId: actorUserId ?? null,
+        source: confirmOverwrite ? "overwrite" : "price-table",
+      })),
+    });
   });
 
-  return getPriceTableById(tableId, scope, effectiveUnitIds, dataScope);
+  const changes = [];
+  for (const row of rows) {
+    const prev = previousByCid.get(row.commodityId);
+    const nextPrice = Number(row.unitPrice);
+    const prevPrice = prev?.unitPrice != null ? Number(prev.unitPrice) : null;
+    if (prevPrice == null || prevPrice !== nextPrice) {
+      changes.push({
+        commodityId: row.commodityId,
+        previousPrice: prevPrice,
+        newPrice: nextPrice,
+        effectiveDate: effectiveDate.slice(0, 10),
+      });
+    }
+  }
+  if (changes.length) {
+    const { queuePriceChangeNotify } = await import("../notifications/notifications.events.js");
+    queuePriceChangeNotify({
+      storageUnitId,
+      actorUserId: actorUserId ?? null,
+      changes,
+    });
+  }
+
+  const { describePriceChanges } = await import("./lttp-item-manage.service.js");
+  const detailed = await describePriceChanges(changes);
+  const saved = await getPriceTableById(tableId, scope, effectiveUnitIds, dataScope);
+  return { ...saved, changedCount: detailed.length, changes: detailed };
 }
 
 async function patchPriceTable(id, payload, scope, effectiveUnitIds, dataScope) {
@@ -2315,6 +2396,28 @@ async function patchPriceTable(id, payload, scope, effectiveUnitIds, dataScope) 
             r.partnerUnitPrice != null && r.partnerUnitPrice !== ""
               ? String(r.partnerUnitPrice)
               : null,
+        })),
+      });
+      const tableAfter = await tx.lttpPriceTable.findFirst({ where: { id } });
+      if (!tableAfter) {
+        throw new AppError({
+          message: "Không tìm thấy bảng giá",
+          statusCode: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      await tx.lttpCommodityPriceHistory.createMany({
+        data: payload.rows.map((row) => ({
+          commodityId: row.commodityId,
+          unitPrice: String(row.unitPrice),
+          tgsxPrice: row.tgsxPrice != null ? String(row.tgsxPrice) : null,
+          partnerUnitPrice:
+            row.partnerUnitPrice != null && row.partnerUnitPrice !== ""
+              ? String(row.partnerUnitPrice)
+              : null,
+          effectiveDate: tableAfter.effectiveDate,
+          changedByUserId: payload.actorUserId ?? null,
+          source: "price-table-patch",
         })),
       });
     });
@@ -2520,7 +2623,7 @@ function parseExcelBuffer(buffer) {
   return { items: out, hasPartnerColumn };
 }
 
-async function importPriceTableFromExcel({ buffer, unitId, effectiveDate, note }, scope, effectiveUnitIds, dataScope) {
+async function importPriceTableFromExcel({ buffer, unitId, effectiveDate, note, confirmOverwrite, actorUserId }, scope, effectiveUnitIds, dataScope) {
   await assertSharedKindWriteAllowed(dataScope);
   assertLttpLogicalMatchesDataScope(unitId, dataScope);
   assertUnitIdInScope(unitId, scope);
@@ -2555,6 +2658,21 @@ async function importPriceTableFromExcel({ buffer, unitId, effectiveDate, note }
     where: { unitId: storageUnitId, code: { in: codeList } },
   });
   const byCode = new Map(existingComm.map((c) => [c.code, c]));
+  if (!confirmOverwrite && existingComm.length) {
+    const { findDateConflicts } = await import("./lttp-price-history.js");
+    const conflicts = await findDateConflicts(prisma, {
+      commodityIds: existingComm.map((row) => row.id),
+      effectiveDate: ed,
+    });
+    if (conflicts.length) {
+      throw new AppError({
+        message: "Một số mặt hàng đã có giá đúng ngày áp dụng này.",
+        statusCode: 409,
+        code: ERROR_CODES.CONFLICT,
+        details: { conflicts, needsConfirm: true },
+      });
+    }
+  }
 
   const missingCodes = codeList.filter((c) => !byCode.has(c));
   if (missingCodes.length) {
@@ -2622,6 +2740,8 @@ async function importPriceTableFromExcel({ buffer, unitId, effectiveDate, note }
       effectiveDate: ed,
       note: note ?? null,
       rows: [...lastByCid.values()],
+      confirmOverwrite: Boolean(confirmOverwrite),
+      actorUserId: actorUserId ?? null,
     },
     scope,
     effectiveUnitIds,

@@ -358,6 +358,12 @@ async function upsertKitchenReceiptUnitSelfLines(
   );
   const lineData = await buildUnitSelfLineDataFromPayload(lines, eff, kind);
 
+  const existedBefore = await prisma.kitchenReceiptSlip.findUnique({
+    where: {
+      unitId_receiptDate: { unitId: ownerUnitId, receiptDate: parseDateOnly(receiptDate) },
+    },
+    select: { id: true },
+  });
   const slip = await prisma.$transaction(async (tx) => {
     let header = await tx.kitchenReceiptSlip.findUnique({
       where: {
@@ -414,13 +420,24 @@ async function upsertKitchenReceiptUnitSelfLines(
     });
   });
 
-  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  const { queueKitchenNotify, queueLevel2SlipCreated } = await import("../notifications/notifications.events.js");
   queueKitchenNotify({
     unitId: ownerUnitId,
     dateYmd: receiptDate,
     actorUserId: userId,
     kind: "receipt",
   });
+  if (!existedBefore && slip) {
+    queueLevel2SlipCreated({
+      unitId: ownerUnitId,
+      dateYmd: receiptDate,
+      slipNo: slip.slipNo,
+      note: slip.note || note,
+      href: `/so-sach-bep-an?tab=phieu-nhap-kho&date=${receiptDate}&ngay=${receiptDate}`,
+      actorUserId: userId,
+      title: "Phiếu nhập kho mới",
+    });
+  }
   return mapReceiptSlip(slip);
 }
 

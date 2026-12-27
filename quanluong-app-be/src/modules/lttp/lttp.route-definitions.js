@@ -74,6 +74,42 @@ const LTTP_ROUTE_DEFINITIONS = [
     },
   },
   {
+    key: "listPriceBoard",
+    method: "GET",
+    module: LTTP_MODULE_NAME,
+    path: "/commodities/price-board",
+    pathRoute: "/api/lttp/commodities/price-board",
+    permission: {
+      code: LTTP_PERMISSIONS.PRICES_READ,
+      name: "LTTP price board",
+      description: "Lọc mặt hàng và giá hiệu lực; không trả danh sách khi chưa có bộ lọc.",
+    },
+  },
+  {
+    key: "getItemManage",
+    method: "GET",
+    module: LTTP_MODULE_NAME,
+    path: "/commodities/:id/manage",
+    pathRoute: "/api/lttp/commodities/:id/manage",
+    permission: {
+      code: LTTP_PERMISSIONS.PRICES_READ,
+      name: "LTTP item manage detail",
+      description: "Chi tiết mặt hàng, giá hiện tại và lịch sử đổi giá.",
+    },
+  },
+  {
+    key: "patchItemPrice",
+    method: "PATCH",
+    module: LTTP_MODULE_NAME,
+    path: "/commodities/:id/price",
+    pathRoute: "/api/lttp/commodities/:id/price",
+    permission: {
+      code: LTTP_PERMISSIONS.PRICES_WRITE,
+      name: "Update one LTTP item price",
+      description: "Đổi giá, giá đối tác và đối tác mặc định của một mặt hàng theo ngày áp dụng.",
+    },
+  },
+  {
     key: "getCommodity",
     method: "GET",
     module: LTTP_MODULE_NAME,

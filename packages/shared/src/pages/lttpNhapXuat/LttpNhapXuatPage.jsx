@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState, useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -60,6 +60,8 @@ export function LttpNhapXuatPage() {
   const pathname = usePathname() ?? "";
   const orderingRouteForced =
     pathname === LTTP_ORDERING_ROUTE_PATH || pathname.endsWith(`/ordering-lttp`);
+  const searchParams = useSearchParams();
+  const slipTab = searchParams?.get("tab");
 
   const user = useCurrentUser();
   const canRead = useHasPermission(PERMISSIONS.LTTP_ISSUE_SLIPS_READ);
@@ -259,7 +261,11 @@ export function LttpNhapXuatPage() {
               persistId={LTTP_TAB_PERSIST_ID}
               defaultTabId="phieu-xuat"
               forcedActiveTabId={
-                orderingRouteForced && !leavingOrderingRoute ? LTTP_ORDER_TAB_ID : undefined
+                orderingRouteForced && !leavingOrderingRoute
+                  ? LTTP_ORDER_TAB_ID
+                  : slipTab === "lich-su"
+                    ? "lich-su"
+                    : undefined
               }
               onTabSelect={handleNhapXuatTabNavigate}
               tabs={[

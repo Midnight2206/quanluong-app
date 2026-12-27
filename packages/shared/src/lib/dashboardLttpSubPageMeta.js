@@ -8,6 +8,10 @@ export const DASHBOARD_LTTP_SUB_PAGE_META = {
     title: "LTTP — Mặt hàng",
     description: "Danh mục mặt hàng LTTP, mã, đơn vị tính và đối tác mặc định theo đơn vị.",
   },
+  items: {
+    title: "LTTP — Quản lý mặt hàng",
+    description: "Chi tiết mặt hàng, giá, giá đối tác, đối tác mặc định và lịch sử đổi giá.",
+  },
   suppliers: {
     title: "LTTP — Đối tác cung cấp",
     description: "Danh sách đối tác cung cấp trên dòng phiếu và bảng giá LTTP.",

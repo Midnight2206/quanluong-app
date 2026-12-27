@@ -238,7 +238,7 @@ export function useDeleteLttpPriceTableMutation() {
 export function useImportLttpPriceTableMutation() {
   const qc = useQueryClient();
   return useWrappedMutation({
-    mutationFn: ({ file, unitId, effectiveDate, note }) => {
+    mutationFn: ({ file, unitId, effectiveDate, note, confirmOverwrite }) => {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("unitId", String(unitId));
@@ -246,8 +246,52 @@ export function useImportLttpPriceTableMutation() {
       if (note) {
         fd.append("note", note);
       }
+      if (confirmOverwrite) {
+        fd.append("confirmOverwrite", "true");
+      }
       return apiRequest({ url: "/lttp/price-tables/import", method: "post", data: fd });
     },
+    onSuccess: () => invalidateLttpData(qc),
+  });
+}
+
+export function useGetLttpPriceBoardQuery(arg, options = {}) {
+  const { unitId, date, groupId, supplierId, name, code } = arg || {};
+  const filtered = Boolean(groupId || supplierId || String(name || "").trim() || String(code || "").trim());
+  const { skip, ...rest } = options;
+  return useQuery({
+    queryKey: qk.lttp.priceBoard(unitId, { date, groupId, supplierId, name, code }),
+    queryFn: () =>
+      apiRequest({
+        url: "/lttp/commodities/price-board",
+        method: "get",
+        params: { unitId, date, groupId, supplierId, name, code },
+      }),
+    enabled: skip !== true && unitId != null && filtered,
+    ...rest,
+  });
+}
+
+export function useGetLttpItemManageQuery(id, date, options = {}) {
+  const { skip, ...rest } = options;
+  return useQuery({
+    queryKey: qk.lttp.itemManage(id, date),
+    queryFn: () =>
+      apiRequest({
+        url: `/lttp/commodities/${id}/manage`,
+        method: "get",
+        params: date ? { date } : {},
+      }),
+    enabled: skip !== true && id != null && id !== "",
+    ...rest,
+  });
+}
+
+export function usePatchLttpItemPriceMutation() {
+  const qc = useQueryClient();
+  return useWrappedMutation({
+    mutationFn: ({ id, body }) =>
+      apiRequest({ url: `/lttp/commodities/${id}/price`, method: "patch", data: body }),
     onSuccess: () => invalidateLttpData(qc),
   });
 }

@@ -78,6 +78,7 @@ const importBodySchema = z.object({
   unitId: z.coerce.number().int().positive(),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
   note: z.string().max(500).optional().nullable(),
+  confirmOverwrite: z.boolean().optional(),
 });
 
 async function listFoodGroupsController(_req, res) {
@@ -118,6 +119,42 @@ async function deleteFoodGroupController(req, res) {
     message: "Đã xóa nhóm",
     data: null,
   });
+}
+
+async function listPriceBoardController(req, res) {
+  const { listPriceBoard } = await import("./lttp-item-manage.service.js");
+  const data = await listPriceBoard(
+    req.validatedQuery,
+    req.unitScope,
+    req.effectiveUnitIds,
+    req.dataScope,
+  );
+  return respondSuccess(res, { message: "Đã tải mặt hàng theo bộ lọc", data });
+}
+
+async function getItemManageController(req, res) {
+  const { getItemManageDetail } = await import("./lttp-item-manage.service.js");
+  const data = await getItemManageDetail(
+    req.validatedParams.id,
+    req.validatedQuery,
+    req.unitScope,
+    req.effectiveUnitIds,
+    req.dataScope,
+  );
+  return respondSuccess(res, { message: "Đã tải mặt hàng", data });
+}
+
+async function patchItemPriceController(req, res) {
+  const { patchItemPrice } = await import("./lttp-item-manage.service.js");
+  const data = await patchItemPrice(
+    req.validatedParams.id,
+    req.validatedBody,
+    req.user?.id ?? null,
+    req.unitScope,
+    req.effectiveUnitIds,
+    req.dataScope,
+  );
+  return respondSuccess(res, { message: "Đã cập nhật giá mặt hàng", data });
 }
 
 async function listCommoditiesController(req, res) {
@@ -288,7 +325,7 @@ async function getPriceTableController(req, res) {
 
 async function createPriceTableController(req, res) {
   const row = await createPriceTable(
-    req.validatedBody,
+    { ...req.validatedBody, actorUserId: req.user?.id ?? null },
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
@@ -302,7 +339,7 @@ async function createPriceTableController(req, res) {
 async function patchPriceTableController(req, res) {
   const row = await patchPriceTable(
     req.validatedParams.id,
-    req.validatedBody,
+    { ...req.validatedBody, actorUserId: req.user?.id ?? null },
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
@@ -326,6 +363,7 @@ async function importPriceTableController(req, res) {
     unitId: req.body?.unitId,
     effectiveDate: req.body?.effectiveDate,
     note: req.body?.note ?? null,
+    confirmOverwrite: req.body?.confirmOverwrite === true || req.body?.confirmOverwrite === "true",
   });
   if (!parsed.success) {
     throw new AppError({
@@ -347,6 +385,8 @@ async function importPriceTableController(req, res) {
       unitId: parsed.data.unitId,
       effectiveDate: parsed.data.effectiveDate,
       note: parsed.data.note,
+      confirmOverwrite: parsed.data.confirmOverwrite,
+      actorUserId: req.user?.id ?? null,
     },
     req.unitScope,
     req.effectiveUnitIds,
@@ -925,6 +965,9 @@ export {
   getPriceTableController,
   importPriceTableController,
   listCommoditiesController,
+  listPriceBoardController,
+  getItemManageController,
+  patchItemPriceController,
   listLttpSuppliersController,
   createLttpSupplierController,
   patchLttpSupplierController,

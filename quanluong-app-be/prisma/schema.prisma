@@ -190,6 +190,7 @@ model User {
   baApiTokensCreated BaApiToken[] @relation("BaApiTokenCreatedBy")
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsActed    Notification[] @relation("NotificationActor")
+  priceHistoryChanges   LttpCommodityPriceHistory[] @relation("PriceHistoryChangedBy")
 
   @@index([typeId])
   @@index([unitId])
@@ -861,6 +862,7 @@ model LttpCommodity {
   lttpAiDraftLines              LttpAiDraftLine[]
   kitchenLedgerLots             KitchenLedgerLot[]
   kitchenLedgerMovements        KitchenLedgerMovement[]
+  priceHistory                  LttpCommodityPriceHistory[]
 
   @@unique([unitId, code])
   @@index([unitId])
@@ -1736,6 +1738,26 @@ model LttpPriceTable {
   @@unique([unitId, effectiveDate])
   @@index([unitId, effectiveDate])
   @@map("LrtpPriceTable")
+}
+
+/// Lịch sử giá theo từng mặt hàng. Tra cứu: bản ghi mới nhất có effectiveDate <= ngày cần giá.
+/// Cùng ngày: lấy createdAt mới hơn, rồi id lớn hơn.
+model LttpCommodityPriceHistory {
+  id               Int       @id @default(autoincrement())
+  commodityId      Int
+  unitPrice        Decimal   @db.Decimal(18, 2)
+  tgsxPrice        Decimal?  @db.Decimal(18, 2)
+  partnerUnitPrice Decimal?  @db.Decimal(18, 2)
+  effectiveDate    DateTime  @db.Date
+  changedByUserId  Int?
+  source           String?   @db.VarChar(32)
+  createdAt        DateTime  @default(now())
+  commodity        LttpCommodity @relation(fields: [commodityId], references: [id], onDelete: Cascade)
+  changedBy        User?     @relation("PriceHistoryChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([commodityId, effectiveDate])
+  @@index([changedByUserId])
+  @@map("LttpCommodityPriceHistory")
 }
 
 model LttpPriceRow {
