@@ -246,6 +246,11 @@ const PERMISSION_CATALOG_VI = {
     name: "Xuất nhật ký hệ thống",
     description: "Tải nhật ký hệ thống ra file Excel theo bộ lọc đang chọn.",
   },
+  "notifications.broadcast": {
+    name: "Gửi thông báo",
+    description:
+      "Gửi thông báo trong ứng dụng tới thành viên đơn vị mình. Superadmin gửi toàn hệ thống hoặc các đơn vị được chọn.",
+  },
 };
 
 function getPermissionVi(code) {

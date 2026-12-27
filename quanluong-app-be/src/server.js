@@ -5,6 +5,7 @@ import { enableAuditQueue } from "./infra/audit/audit-writer.js";
 import { AUDIT_RETENTION_SCHEDULE, cleanupAuditLogs } from "./infra/audit/audit-retention.js";
 import { config } from "./config/config.js";
 import { registerChatSocket } from "./modules/chat/chat.socket.js";
+import { setNotificationIo } from "./modules/notifications/notifications.realtime.js";
 import { assertProductionEnvSafety } from "./config/validate-production-env.js";
 import { ROUTE_PERMISSION_DEFINITIONS } from "./app/route-permissions.js";
 import { registerSchedule } from "./infra/schedule/scheduler.js";
@@ -60,6 +61,7 @@ async function bootstrapServer() {
       cors: socketCors,
     });
     registerChatSocket(io);
+    setNotificationIo(io);
     socketOnly.listen(config.socket.port, () => {
       logger.info(
         { port: config.socket.port },
@@ -72,6 +74,7 @@ async function bootstrapServer() {
       cors: socketCors,
     });
     registerChatSocket(io);
+    setNotificationIo(io);
   }
 
   await bootstrapAuthSystem(ROUTE_PERMISSION_DEFINITIONS);

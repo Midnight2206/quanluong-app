@@ -537,6 +537,13 @@ async function saveLedger(payload, scope, effectiveUnitIds, dataScope, actor = {
     });
   }
   const savedView = await buildView(unitId, ledgerDate, dataScope);
+  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  queueKitchenNotify({
+    unitId,
+    dateYmd: ymd(ledgerDate),
+    actorUserId: actor.userId ?? null,
+    kind: "receipt",
+  });
   return quantityIgnored ? { ...savedView, quantityIgnored: true } : savedView;
 }
 
@@ -574,7 +581,15 @@ async function lockLedger(payload, userId, scope, effectiveUnitIds, dataScope) {
       after: { status: "locked" },
     },
   });
-  return buildView(unitId, ledgerDate, dataScope);
+  const lockedView = await buildView(unitId, ledgerDate, dataScope);
+  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  queueKitchenNotify({
+    unitId,
+    dateYmd: ymd(ledgerDate),
+    actorUserId: userId,
+    kind: "receipt",
+  });
+  return lockedView;
 }
 
 async function unlockLedger(payload, scope, effectiveUnitIds, dataScope, actor = {}) {
@@ -612,7 +627,16 @@ async function unlockLedger(payload, scope, effectiveUnitIds, dataScope, actor =
       after: { status: "draft" },
     });
   });
-  return buildView(unitId, ledgerDate, dataScope);
+  const unlockedView = await buildView(unitId, ledgerDate, dataScope);
+  const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+  queueKitchenNotify({
+    unitId,
+    dateYmd: ymd(ledgerDate),
+    actorUserId: actor.userId ?? null,
+    kind: "receipt",
+    returnedReason: reason,
+  });
+  return unlockedView;
 }
 
 async function balanceLedger() {
@@ -664,6 +688,16 @@ async function resyncLedgerAfterSlipChange({ recipientUnitId, dateYmd, actorUser
         message: `Ngày ${ymd(day.ledgerDate)} về nháp vì tồn âm sau khi phiếu xuất đổi.`,
       });
     }
+    const { queueKitchenNotify } = await import("../notifications/notifications.events.js");
+    queueKitchenNotify({
+      unitId,
+      dateYmd: ymd(day.ledgerDate),
+      actorUserId: actorUserId ?? null,
+      kind: "issue",
+      returnedReason: decision.reverted
+        ? `Ngày ${ymd(day.ledgerDate)} về nháp vì tồn âm sau khi phiếu xuất đổi.`
+        : undefined,
+    });
   }
   return notices;
 }
