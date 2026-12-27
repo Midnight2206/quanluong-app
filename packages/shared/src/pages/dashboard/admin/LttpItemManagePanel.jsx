@@ -155,10 +155,6 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
         <Button type="submit" className="h-9 text-xs max-lg:min-h-11">Lọc</Button>
       </form>
 
-      {!applied && !selectedId ? (
-        <p className="text-xs text-muted-foreground">Chọn bộ lọc để xem mặt hàng.</p>
-      ) : null}
-
       {applied ? (
         <StickyResponsiveTable stickyLevel={1} className="border-border/60">
           <table className="w-full min-w-[40rem] border-collapse text-left text-xs">
