@@ -94,6 +94,27 @@ test("import layout is two columns, drops the note field, and keeps confirm gate
   assert.match(ui, /max-lg:min-h-11/);
 });
 
+test("preview table grows with the page and keeps horizontal scroll only", () => {
+  const ui = readFileSync(new URL("./LttpPriceExcelImport.jsx", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("./AdminLttpPanel.jsx", import.meta.url), "utf8");
+  const previewFrame = ui.match(
+    /<div\s+className="[^"]*"\s+role="region"\s+aria-label="Xem trước nhập Excel"[\s\S]*?<\/table>/,
+  )?.[0];
+  assert.ok(previewFrame, "preview table frame is present");
+  assert.match(ui, /lg:sticky/);
+  assert.match(ui, /lg:top-4/);
+  assert.match(previewFrame, /overflow-x-auto/);
+  assert.doesNotMatch(previewFrame, /max-h-\[min\(70dvh,38rem\)\]/);
+  assert.doesNotMatch(previewFrame, /overflow-auto/);
+  assert.doesNotMatch(previewFrame, /overscroll-contain/);
+  assert.doesNotMatch(previewFrame, /data-local-scroll="true"/);
+  assert.doesNotMatch(ui, /className="[^"]*lg:sticky[^"]*overflow-hidden/);
+  const importAt = panel.indexOf('sub === "import"');
+  assert.ok(importAt >= 0);
+  const importSlice = panel.slice(Math.max(0, importAt - 400), importAt + 200);
+  assert.doesNotMatch(importSlice, /overflow-hidden/);
+});
+
 test("price-change dialog close form is not nested in the import form", () => {
   const ui = readFileSync(new URL("./LttpPriceExcelImport.jsx", import.meta.url), "utf8");
   const tagRe = /<\/?form\b[^>]*>/gis;

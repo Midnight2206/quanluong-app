@@ -476,8 +476,7 @@ export function LttpPriceExcelImport({ selectedUnitId }) {
                   />
                 </div>
                 <div
-                  data-local-scroll="true"
-                  className="max-h-[min(70dvh,38rem)] overflow-auto overscroll-contain rounded-lg border border-border"
+                  className="overflow-x-auto rounded-lg border border-border"
                   role="region"
                   aria-label="Xem trước nhập Excel"
                   tabIndex={0}
