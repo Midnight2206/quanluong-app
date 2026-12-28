@@ -15,6 +15,7 @@ import { notifyError, notifySuccess } from "@/services/notify";
 import { formatVnd } from "@/utils/formatVnd";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
 import { cn } from "@/utils/cn";
+import { canSeeLttpPartnerPrice } from "./lttpNewtableFilters";
 
 function localYmd() {
   const now = new Date();
@@ -23,9 +24,16 @@ function localYmd() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
+export function LttpItemManagePanel({
+  unitId,
+  canWrite,
+  commodityId = null,
+  detailOnly = false,
+  user = null,
+}) {
   const searchParams = useSearchParams();
   const presetId = commodityId || searchParams?.get("commodityId");
+  const canPartner = canSeeLttpPartnerPrice(user);
   const [date, setDate] = useState(localYmd);
   const [groupId, setGroupId] = useState("");
   const [supplierId, setSupplierId] = useState("");
@@ -33,7 +41,7 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
   const [code, setCode] = useState("");
   const [applied, setApplied] = useState(null);
   const [selectedId, setSelectedId] = useState(presetId ? Number(presetId) : null);
-  const [historyOpen, setHistoryOpen] = useState(Boolean(presetId));
+  const [historyOpen, setHistoryOpen] = useState(Boolean(presetId) || detailOnly);
 
   const { data: groupsData } = useGetLttpFoodGroupsQuery();
   const groups = groupsData ?? [];
@@ -49,7 +57,7 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
 
   const boardQuery = useGetLttpPriceBoardQuery(
     { unitId, date, ...(applied || {}) },
-    { skip: !unitId || !applied },
+    { skip: !unitId || !applied || detailOnly },
   );
   const items = boardQuery.data?.items ?? [];
 
@@ -57,6 +65,7 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
   const detail = detailQuery.data;
   const [patchPrice] = usePatchLttpItemPriceMutation();
   const [unitPrice, setUnitPrice] = useState("");
+  const [tgsxPrice, setTgsxPrice] = useState("");
   const [partnerUnitPrice, setPartnerUnitPrice] = useState("");
   const [defaultSupplierId, setDefaultSupplierId] = useState("");
   const [effectiveDate, setEffectiveDate] = useState(localYmd);
@@ -64,9 +73,10 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
   useEffect(() => {
     if (!detail?.commodity) return;
     setUnitPrice(detail.current?.unitPrice ?? "");
-    setPartnerUnitPrice(detail.current?.partnerUnitPrice ?? "");
+    setTgsxPrice(detail.current?.tgsxPrice ?? "");
+    setPartnerUnitPrice(canPartner ? (detail.current?.partnerUnitPrice ?? "") : "");
     setDefaultSupplierId(detail.commodity.defaultSupplierId != null ? String(detail.commodity.defaultSupplierId) : "");
-  }, [detail]);
+  }, [detail, canPartner]);
 
   const history = detail?.history ?? [];
 
@@ -90,15 +100,19 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
       return;
     }
     try {
+      const body = {
+        unitPrice: Number(unitPrice),
+        tgsxPrice: tgsxPrice === "" ? null : Number(tgsxPrice),
+        defaultSupplierId: defaultSupplierId === "" ? null : Number(defaultSupplierId),
+        effectiveDate,
+        confirmOverwrite,
+      };
+      if (canPartner) {
+        body.partnerUnitPrice = partnerUnitPrice === "" ? null : Number(partnerUnitPrice);
+      }
       await patchPrice({
         id: selectedId,
-        body: {
-          unitPrice: Number(unitPrice),
-          partnerUnitPrice: partnerUnitPrice === "" ? null : Number(partnerUnitPrice),
-          defaultSupplierId: defaultSupplierId === "" ? null : Number(defaultSupplierId),
-          effectiveDate,
-          confirmOverwrite,
-        },
+        body,
       }).unwrap();
       notifySuccess("Đã lưu giá.");
     } catch (err) {
@@ -121,41 +135,43 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
 
   return (
     <div className="space-y-3">
-      <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-2">
-        <label className="text-xs">
-          Ngày giá
-          <input type="date" className={cn(inputClass, "mt-0.5 block")} value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <label className="text-xs">
-          Nhóm
-          <select className={cn(inputClass, "mt-0.5 block")} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-            <option value="">Tất cả</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>{group.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs">
-          Đối tác mặc định
-          <select className={cn(inputClass, "mt-0.5 block")} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-            <option value="">Tất cả</option>
-            {suppliers.map((supplier) => (
-              <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="min-w-[8rem] flex-1 text-xs">
-          Tên
-          <input className={cn(inputClass, "mt-0.5 block")} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="min-w-[6rem] text-xs">
-          Mã
-          <input className={cn(inputClass, "mt-0.5 block")} value={code} onChange={(e) => setCode(e.target.value)} />
-        </label>
-        <Button type="submit" className="h-9 text-xs max-lg:min-h-11">Lọc</Button>
-      </form>
+      {detailOnly ? null : (
+        <form onSubmit={applyFilters} className="flex flex-wrap items-end gap-2">
+          <label className="text-xs">
+            Ngày giá
+            <input type="date" className={cn(inputClass, "mt-0.5 block")} value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label className="text-xs">
+            Nhóm
+            <select className={cn(inputClass, "mt-0.5 block")} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">Tất cả</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>{group.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs">
+            Đối tác mặc định
+            <select className={cn(inputClass, "mt-0.5 block")} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+              <option value="">Tất cả</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="min-w-[8rem] flex-1 text-xs">
+            Tên
+            <input className={cn(inputClass, "mt-0.5 block")} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="min-w-[6rem] text-xs">
+            Mã
+            <input className={cn(inputClass, "mt-0.5 block")} value={code} onChange={(e) => setCode(e.target.value)} />
+          </label>
+          <Button type="submit" className="h-9 text-xs max-lg:min-h-11">Lọc</Button>
+        </form>
+      )}
 
-      {applied ? (
+      {!detailOnly && applied ? (
         <StickyResponsiveTable stickyLevel={1} className="border-border/60">
           <table className="w-full min-w-[40rem] border-collapse text-left text-xs">
             <thead>
@@ -208,19 +224,25 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-xs">
                 Ngày áp dụng
-                <input type="date" className={cn(inputClass, "mt-0.5 block")} value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+                <input type="date" className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")} value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
               </label>
               <label className="text-xs">
-                Đơn giá
-                <input type="number" className={cn(inputClass, "mt-0.5 block")} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
+                Giá thị trường
+                <input type="number" inputMode="decimal" className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
               </label>
               <label className="text-xs">
-                Giá đối tác
-                <input type="number" className={cn(inputClass, "mt-0.5 block")} value={partnerUnitPrice} onChange={(e) => setPartnerUnitPrice(e.target.value)} />
+                Giá TGSX
+                <input type="number" inputMode="decimal" className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")} value={tgsxPrice} onChange={(e) => setTgsxPrice(e.target.value)} />
               </label>
+              {canPartner ? (
+                <label className="text-xs">
+                  Giá đối tác
+                  <input type="number" inputMode="decimal" className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")} value={partnerUnitPrice} onChange={(e) => setPartnerUnitPrice(e.target.value)} />
+                </label>
+              ) : null}
               <label className="text-xs">
                 Đối tác mặc định
-                <select className={cn(inputClass, "mt-0.5 block")} value={defaultSupplierId} onChange={(e) => setDefaultSupplierId(e.target.value)}>
+                <select className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")} value={defaultSupplierId} onChange={(e) => setDefaultSupplierId(e.target.value)}>
                   <option value="">—</option>
                   {suppliers.map((supplier) => (
                     <option key={supplier.id} value={String(supplier.id)}>{supplier.name}</option>
@@ -229,7 +251,15 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
               </label>
               <Button type="button" className="h-9 text-xs max-lg:min-h-11" onClick={() => savePrice(false)}>Lưu</Button>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex flex-wrap gap-3 text-xs">
+              <span>Giá thị trường: {detail.current?.unitPrice != null ? formatVnd(detail.current.unitPrice) : "—"}</span>
+              <span>Giá TGSX: {detail.current?.tgsxPrice != null ? formatVnd(detail.current.tgsxPrice) : "—"}</span>
+              {canPartner ? (
+                <span>Giá đối tác: {detail.current?.partnerUnitPrice != null ? formatVnd(detail.current.partnerUnitPrice) : "—"}</span>
+              ) : null}
+            </div>
+          )}
           <Button type="button" variant="ghost" className="h-8 text-xs" onClick={() => setHistoryOpen((open) => !open)}>
             Lịch sử đổi giá
           </Button>
@@ -241,8 +271,9 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
                     <th className="px-2 py-1.5">Ngày áp dụng</th>
                     <th className="px-2 py-1.5">Người đổi</th>
                     <th className="px-2 py-1.5">Lúc</th>
-                    <th className="px-2 py-1.5 text-right">Giá cũ</th>
-                    <th className="px-2 py-1.5 text-right">Giá mới</th>
+                    <th className="px-2 py-1.5 text-right">Giá thị trường</th>
+                    <th className="px-2 py-1.5 text-right">Giá TGSX</th>
+                    {canPartner ? <th className="px-2 py-1.5 text-right">Giá đối tác</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -251,8 +282,11 @@ export function LttpItemManagePanel({ unitId, canWrite, commodityId = null }) {
                       <td className="px-2 py-1">{row.effectiveDate}</td>
                       <td className="px-2 py-1">{row.changedBy || "—"}</td>
                       <td className="px-2 py-1">{String(row.createdAt).slice(0, 19).replace("T", " ")}</td>
-                      <td className="px-2 py-1 text-right tabular-nums">{row.previousPrice != null ? formatVnd(row.previousPrice) : "—"}</td>
                       <td className="px-2 py-1 text-right tabular-nums">{formatVnd(row.unitPrice)}</td>
+                      <td className="px-2 py-1 text-right tabular-nums">{row.tgsxPrice != null ? formatVnd(row.tgsxPrice) : "—"}</td>
+                      {canPartner ? (
+                        <td className="px-2 py-1 text-right tabular-nums">{row.partnerUnitPrice != null ? formatVnd(row.partnerUnitPrice) : "—"}</td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

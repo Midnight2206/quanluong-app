@@ -128,6 +128,7 @@ async function listPriceBoardController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   return respondSuccess(res, { message: "Đã tải mặt hàng theo bộ lọc", data });
 }
@@ -140,6 +141,7 @@ async function getItemManageController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   return respondSuccess(res, { message: "Đã tải mặt hàng", data });
 }
@@ -149,7 +151,7 @@ async function patchItemPriceController(req, res) {
   const data = await patchItemPrice(
     req.validatedParams.id,
     req.validatedBody,
-    req.user?.id ?? null,
+    req.user,
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,

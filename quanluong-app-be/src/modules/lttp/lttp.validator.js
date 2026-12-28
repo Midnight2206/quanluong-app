@@ -21,6 +21,7 @@ const itemManageQuerySchema = z.object({
 
 const patchItemPriceBodySchema = z.object({
   unitPrice: z.coerce.number().finite().min(0),
+  tgsxPrice: z.coerce.number().finite().min(0).optional().nullable(),
   partnerUnitPrice: z.coerce.number().finite().min(0).optional().nullable(),
   defaultSupplierId: z.coerce.number().int().positive().nullable().optional(),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),

@@ -51,6 +51,12 @@ import { cn } from "@/utils/cn";
 import { toSortedCopy } from "@/utils/toSortedCopy";
 import { formatVnd } from "@/utils/formatVnd";
 import { LttpItemManagePanel } from "./LttpItemManagePanel";
+import {
+  NEWTABLE_FILTER_DEBOUNCE_MS,
+  applyNewtableFilterChange,
+  hasNewtableFilter,
+  matchNewtableRow,
+} from "./lttpNewtableFilters";
 import { LttpAiAutoAcceptCard } from "./LttpAiAutoAcceptCard";
 import { LttpWarehouseBuyerCard } from "./LttpWarehouseBuyerCard";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
@@ -329,7 +335,52 @@ export function AdminLttpPanel({
   const [ptFilterSupplier, setPtFilterSupplier] = useState("");
   const [ptFilterName, setPtFilterName] = useState("");
   const [ptFilterCode, setPtFilterCode] = useState("");
-  const [ptFilterOn, setPtFilterOn] = useState(false);
+  const [ptAppliedName, setPtAppliedName] = useState("");
+  const [ptAppliedCode, setPtAppliedCode] = useState("");
+  const ptAppliedFilters = useMemo(
+    () => ({
+      groupId: ptFilterGroup,
+      supplierId: ptFilterSupplier,
+      name: ptAppliedName,
+      code: ptAppliedCode,
+    }),
+    [ptFilterGroup, ptFilterSupplier, ptAppliedName, ptAppliedCode],
+  );
+  const ptFilterOn = hasNewtableFilter(ptAppliedFilters);
+
+  useEffect(() => {
+    if (!ptFilterName.trim()) {
+      setPtAppliedName("");
+      return undefined;
+    }
+    const timer = setTimeout(() => setPtAppliedName(ptFilterName), NEWTABLE_FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [ptFilterName]);
+
+  useEffect(() => {
+    if (!ptFilterCode.trim()) {
+      setPtAppliedCode("");
+      return undefined;
+    }
+    const timer = setTimeout(() => setPtAppliedCode(ptFilterCode), NEWTABLE_FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [ptFilterCode]);
+
+  function patchPtFilter(field, value) {
+    const next = applyNewtableFilterChange(
+      {
+        groupId: ptFilterGroup,
+        supplierId: ptFilterSupplier,
+        name: ptFilterName,
+        code: ptFilterCode,
+      },
+      { field, value },
+    );
+    setPtFilterGroup(next.groupId);
+    setPtFilterSupplier(next.supplierId);
+    setPtFilterName(next.name);
+    setPtFilterCode(next.code);
+  }
   const [importChanges, setImportChanges] = useState(null);
   const [importChangesOpen, setImportChangesOpen] = useState(false);
   const [historyCommodityId, setHistoryCommodityId] = useState(null);
@@ -813,18 +864,14 @@ export function AdminLttpPanel({
   async function onSavePriceTable(e) {
     e.preventDefault();
     if (!selectedUnitId || !ptFilterOn) {
-      notifyError("Lọc mặt hàng trước khi lưu.");
+      notifyError("Chọn điều kiện lọc trước khi lưu.");
       return;
     }
     const visibleIds = new Set(
       ptRows
         .filter((r) => {
           const commodity = commodities.find((c) => c.id === r.commodityId);
-          if (ptFilterGroup && Number(commodity?.groupId) !== Number(ptFilterGroup)) return false;
-          if (ptFilterSupplier && Number(commodity?.defaultLttpSupplier?.id) !== Number(ptFilterSupplier)) return false;
-          if (ptFilterName.trim() && !String(r.name || "").toLowerCase().includes(ptFilterName.trim().toLowerCase())) return false;
-          if (ptFilterCode.trim() && !String(r.code || "").toLowerCase().includes(ptFilterCode.trim().toLowerCase())) return false;
-          return true;
+          return matchNewtableRow(r, commodity, ptAppliedFilters);
         })
         .map((r) => r.commodityId),
     );
@@ -1153,7 +1200,7 @@ export function AdminLttpPanel({
               ) : null}
 
               {sub === "items" && canPRead ? (
-                <LttpItemManagePanel unitId={selectedUnitId} canWrite={canPWrite} />
+                <LttpItemManagePanel unitId={selectedUnitId} canWrite={canPWrite} user={user} />
               ) : null}
 
               {sub === "commodities" && canCRead ? (
@@ -1524,47 +1571,57 @@ export function AdminLttpPanel({
 
               {sub === "newtable" && canPWrite ? (
                 <form data-local-commit-form="true" onSubmit={onSavePriceTable} className="space-y-3">
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="text-xs">
+                  <search className="flex flex-wrap items-end gap-2">
+                    <label className="text-xs" htmlFor="lttp-newtable-group">
                       Nhóm
-                      <select className={cn(inputClass, "mt-0.5 block")} value={ptFilterGroup} onChange={(e) => setPtFilterGroup(e.target.value)}>
+                      <select
+                        id="lttp-newtable-group"
+                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                        value={ptFilterGroup}
+                        onChange={(e) => patchPtFilter("groupId", e.target.value)}
+                      >
                         <option value="">Tất cả</option>
                         {foodGroups.map((g) => (
                           <option key={g.id} value={g.id}>{g.name}</option>
                         ))}
                       </select>
                     </label>
-                    <label className="text-xs">
+                    <label className="text-xs" htmlFor="lttp-newtable-supplier">
                       Đối tác mặc định
-                      <select className={cn(inputClass, "mt-0.5 block")} value={ptFilterSupplier} onChange={(e) => setPtFilterSupplier(e.target.value)}>
+                      <select
+                        id="lttp-newtable-supplier"
+                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                        value={ptFilterSupplier}
+                        onChange={(e) => patchPtFilter("supplierId", e.target.value)}
+                      >
                         <option value="">Tất cả</option>
                         {suppliers.map((s) => (
                           <option key={s.id} value={s.id}>{s.name}</option>
                         ))}
                       </select>
                     </label>
-                    <label className="text-xs">
+                    <label className="text-xs" htmlFor="lttp-newtable-name">
                       Tên
-                      <input className={cn(inputClass, "mt-0.5 block")} value={ptFilterName} onChange={(e) => setPtFilterName(e.target.value)} />
+                      <input
+                        id="lttp-newtable-name"
+                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                        value={ptFilterName}
+                        autoComplete="off"
+                        onChange={(e) => patchPtFilter("name", e.target.value)}
+                      />
                     </label>
-                    <label className="text-xs">
+                    <label className="text-xs" htmlFor="lttp-newtable-code">
                       Mã
-                      <input className={cn(inputClass, "mt-0.5 block")} value={ptFilterCode} onChange={(e) => setPtFilterCode(e.target.value)} />
+                      <input
+                        id="lttp-newtable-code"
+                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                        value={ptFilterCode}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        onChange={(e) => patchPtFilter("code", e.target.value)}
+                      />
                     </label>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="h-8 text-xs"
-                      onClick={() => {
-                        if (!ptFilterGroup && !ptFilterSupplier && !ptFilterName.trim() && !ptFilterCode.trim()) {
-                          setPtFilterOn(false);
-                          return;
-                        }
-                        setPtFilterOn(true);
-                      }}
-                    >
-                      Lọc
-                    </Button>
                     <label className="text-xs">
                       Ngày áp dụng
                       <input type="date" className={cn(inputClass, "mt-0.5 block")} value={ptDate} onChange={(e) => setPtDate(e.target.value)} />
@@ -1592,7 +1649,7 @@ export function AdminLttpPanel({
                     {applyDatePriceLoad ? (
                       <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
                     ) : null}
-                  </div>
+                  </search>
                   <StickyResponsiveTable stickyLevel={1} className="border-border/60">
                     <table className="w-full min-w-[56rem] border-collapse text-left text-[11px]">
                       <thead className="bg-secondary/90">
@@ -1608,11 +1665,7 @@ export function AdminLttpPanel({
                       <tbody>
                         {(ptFilterOn ? ptRows.filter((r) => {
                           const commodity = commodities.find((c) => c.id === r.commodityId);
-                          if (ptFilterGroup && Number(commodity?.groupId) !== Number(ptFilterGroup)) return false;
-                          if (ptFilterSupplier && Number(commodity?.defaultLttpSupplier?.id) !== Number(ptFilterSupplier)) return false;
-                          if (ptFilterName.trim() && !String(r.name || "").toLowerCase().includes(ptFilterName.trim().toLowerCase())) return false;
-                          if (ptFilterCode.trim() && !String(r.code || "").toLowerCase().includes(ptFilterCode.trim().toLowerCase())) return false;
-                          return true;
+                          return matchNewtableRow(r, commodity, ptAppliedFilters);
                         }) : []).map((r) => {
                           const i = ptRows.findIndex((row) => row.commodityId === r.commodityId);
                           const cur = effectivePriceByCommodityId.get(r.commodityId);
@@ -1768,8 +1821,14 @@ export function AdminLttpPanel({
               {historyCommodityId ? (
                 <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
                   <button type="button" className="absolute inset-0 bg-background/80" aria-label="Đóng" onClick={() => setHistoryCommodityId(null)} />
-                  <div role="dialog" aria-modal="true" aria-label="Lịch sử giá" className="relative max-h-[min(92dvh,36rem)] w-full max-w-2xl overflow-auto rounded-t-xl border border-border bg-card p-4 sm:rounded-xl">
-                    <LttpItemManagePanel unitId={selectedUnitId} canWrite={false} commodityId={historyCommodityId} />
+                  <div role="dialog" aria-modal="true" aria-label="Chi tiết mặt hàng" data-local-scroll="true" className="relative max-h-[min(92dvh,36rem)] w-full max-w-2xl overflow-auto overscroll-contain rounded-t-xl border border-border bg-card p-4 sm:rounded-xl">
+                    <LttpItemManagePanel
+                      unitId={selectedUnitId}
+                      canWrite={canPWrite}
+                      commodityId={historyCommodityId}
+                      detailOnly
+                      user={user}
+                    />
                     <Button type="button" className="mt-3 h-8 text-xs" onClick={() => setHistoryCommodityId(null)}>Đóng</Button>
                   </div>
                 </div>
