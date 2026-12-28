@@ -24,6 +24,7 @@ function mapUser(user) {
           id: user.unit.id,
           name: user.unit.name,
           description: user.unit.description,
+          depth: user.unit.depth,
         }
       : null,
     assignedUnit: user.assignedUnit
@@ -54,6 +55,17 @@ function mapUser(user) {
           address: user.profile.address,
         }
       : null,
+    unitTerms: Array.isArray(user.userUnitTerms)
+      ? user.userUnitTerms.map((term) => ({
+          id: term.id,
+          unitId: term.unitId,
+          unitName: term.unit?.name ?? null,
+          effectiveDate:
+            term.effectiveDate instanceof Date
+              ? term.effectiveDate.toISOString().slice(0, 10)
+              : String(term.effectiveDate ?? "").slice(0, 10),
+        }))
+      : [],
   };
 }
 

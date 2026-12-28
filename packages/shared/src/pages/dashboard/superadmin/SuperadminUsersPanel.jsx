@@ -33,6 +33,7 @@ import {
   supplierEditPatch,
   supplierIdsFromLinks,
 } from "./supplierUserForm.js";
+import { userTypeLabel } from "./userTypeLabel.js";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
 
 function sortUnitsByPath(units) {
@@ -67,6 +68,7 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
   const confirm = useConfirm();
   const currentUser = useCurrentUser();
   const canDelete = useHasPermission(PERMISSIONS.USERS_DELETE);
+  const canPatch = useHasPermission(PERMISSIONS.USERS_PATCH);
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const { data: users = [], isLoading, isError } = useGetUsersQuery();
   const { data: types = [] } = useGetTypesQuery();
@@ -106,6 +108,12 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
   const [editingSupplierIds, setEditingSupplierIds] = useState([]);
   const [loadingSupplierUserId, setLoadingSupplierUserId] = useState(null);
   const [savingSupplierUserId, setSavingSupplierUserId] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editTypeId, setEditTypeId] = useState("");
+  const [editUnitId, setEditUnitId] = useState("");
+  const [editMonth, setEditMonth] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const shouldLoadSupplierCatalog = isSupplierCreateType || editingSupplierUser != null;
   // Load /lttp-supplier/catalog only when the create/editor supplier UI is visible.
   const {
@@ -296,6 +304,80 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
   function closeSupplierEditor() {
     setEditingSupplierUser(null);
     setEditingSupplierIds([]);
+  }
+
+  function currentMonthValue() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function canEditLevel2User(user) {
+    if (!canPatch) return false;
+    if (user?.type?.name === "lttp_supplier" || user?.type?.name === "superadmin") return false;
+    const actorDepth = currentUser?.unit?.depth;
+    const isLevel1Admin = currentUser?.type?.name === "admin" && Number(actorDepth) === 0;
+    const isSuperadmin = currentUser?.type?.name === "superadmin";
+    if (!isLevel1Admin && !isSuperadmin) return false;
+    return Number(user?.unit?.depth) === 1;
+  }
+
+  function openUserEditor(user) {
+    setEditingUser(user);
+    setEditFullName(user.profile?.fullName || "");
+    setEditTypeId(user.type?.id != null ? String(user.type.id) : "");
+    setEditUnitId(user.unit?.id != null ? String(user.unit.id) : "");
+    setEditMonth(currentMonthValue());
+  }
+
+  function closeUserEditor() {
+    setEditingUser(null);
+  }
+
+  async function saveUserEditor() {
+    if (!editingUser) return;
+    const nextUnitId = editUnitId ? Number(editUnitId) : null;
+    const unitChanged = Number(editingUser.unit?.id || 0) !== Number(nextUnitId || 0);
+    if (unitChanged && !/^\d{4}-\d{2}$/.test(editMonth)) {
+      notifyError("Chọn tháng hiệu lực.");
+      return;
+    }
+    const body = {
+      id: editingUser.id,
+      typeId: editTypeId ? Number(editTypeId) : undefined,
+      profile: { fullName: editFullName.trim() },
+    };
+    if (unitChanged) {
+      body.unitId = nextUnitId;
+      body.unitEffectiveMonth = editMonth;
+    }
+    setSavingEdit(true);
+    try {
+      await patchUser(body).unwrap();
+      notifySuccess("Đã lưu.");
+      closeUserEditor();
+    } catch (err) {
+      const details = err?.data?.error?.details ?? err?.data?.details;
+      if (err?.status === 409 && details?.existingNvqlId) {
+        const ok = await confirm({
+          title: "Đổi NVQL?",
+          message: `${details.existingNvqlName || "NVQL cũ"} (#${details.existingNvqlId}) sẽ về loại user.`,
+          confirmLabel: "Xác nhận",
+        });
+        if (ok) {
+          try {
+            await patchUser({ ...body, confirmReplaceNvql: true }).unwrap();
+            notifySuccess("Đã lưu.");
+            closeUserEditor();
+          } catch (retryErr) {
+            notifyError(retryErr?.data?.message || "Không lưu được.");
+          }
+        }
+      } else {
+        notifyError(err?.data?.message || "Không lưu được.");
+      }
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
   async function saveSupplierEditor() {
@@ -559,8 +641,8 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                           {u.email || "—"}
                         </td>
                         <td className={userCellClass}>{u.profile?.phoneNumber || "—"}</td>
-                        <td className={cn(userCellClass, "capitalize text-muted-foreground")}>
-                          {u.type?.name ?? "—"}
+                        <td className={cn(userCellClass, "text-muted-foreground")}>
+                          {userTypeLabel(u.type?.name)}
                         </td>
                         <td className={cn(userCellClass, "text-muted-foreground")} title={u.unit?.name ?? ""}>
                           {u.unit?.name ?? "—"}
@@ -571,6 +653,17 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                         <td className={userCellClass}>{u.isActive ? "✓" : "—"}</td>
                         <td className={cn(userCellClass, "overflow-visible text-right")}>
                           <div className="flex justify-end gap-2">
+                            {canEditLevel2User(u) ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="px-3 py-1.5 text-xs"
+                                disabled={isPatching || savingEdit}
+                                onClick={() => openUserEditor(u)}
+                              >
+                                Sửa
+                              </Button>
+                            ) : null}
                             {u.type?.name === "lttp_supplier" ? (
                               <Button
                                 type="button"
@@ -637,8 +730,8 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                   <dl className="mt-2 space-y-1 text-[11px]">
                     <div className="flex gap-2">
                       <dt className="shrink-0 text-muted-foreground">Vai trò</dt>
-                      <dd className="min-w-0 flex-1 text-right capitalize text-foreground">
-                        {u.type?.name ?? "—"}
+                      <dd className="min-w-0 flex-1 text-right text-foreground">
+                        {userTypeLabel(u.type?.name)}
                       </dd>
                     </div>
                     <div className="flex gap-2">
@@ -662,6 +755,17 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                   </dl>
 
                   <div className="mt-3 flex justify-end gap-2 border-t border-border/60 pt-3">
+                    {canEditLevel2User(u) ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="px-3 py-1.5 text-xs max-lg:min-h-11"
+                        disabled={isPatching || savingEdit}
+                        onClick={() => openUserEditor(u)}
+                      >
+                        Sửa
+                      </Button>
+                    ) : null}
                     {u.type?.name === "lttp_supplier" ? (
                       <Button
                         type="button"
@@ -790,6 +894,129 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                 onClick={saveSupplierEditor}
               >
                 {savingSupplierUserId != null ? "Đang lưu…" : "Lưu"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {editingUser ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+          role="presentation"
+        >
+          <button
+            type="button"
+            className="absolute inset-0 bg-background/80 backdrop-blur-[1px]"
+            aria-label="Đóng"
+            onClick={closeUserEditor}
+            disabled={savingEdit}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-editor-title"
+            className="relative flex max-h-dvh w-full max-w-lg flex-col overflow-hidden rounded-t-xl border border-border bg-card shadow-lg sm:max-h-[44rem] sm:rounded-xl"
+          >
+            <div className="space-y-1 border-b border-border px-4 pb-3 pt-4 sm:px-5">
+              <p id="user-editor-title" className="text-sm font-semibold text-foreground">
+                Sửa người dùng
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {editingUser.username} · #{editingUser.id}
+              </p>
+            </div>
+            <div data-local-scroll="true" className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Họ tên</span>
+                <input
+                  className={inputClass}
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                />
+              </label>
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Vai trò</span>
+                <select
+                  className={inputClass}
+                  value={editTypeId}
+                  onChange={(e) => setEditTypeId(e.target.value)}
+                >
+                  {types
+                    .filter((t) => t.name !== "admin" && t.name !== "superadmin" && t.name !== "lttp_supplier")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {userTypeLabel(t.name)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Đơn vị cấp 2</span>
+                <select
+                  className={inputClass}
+                  value={editUnitId}
+                  onChange={(e) => setEditUnitId(e.target.value)}
+                >
+                  {sortedUnits
+                    .filter((unit) => Number(unit.depth) === 1)
+                    .map((unit) => (
+                      <option key={unit.id} value={unit.id}>
+                        {unit.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {Number(editingUser.unit?.id || 0) !== Number(editUnitId || 0) ? (
+                <label className="block space-y-0.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">Hiệu lực từ tháng</span>
+                  <input
+                    type="month"
+                    className={inputClass}
+                    value={editMonth}
+                    onChange={(e) => setEditMonth(e.target.value)}
+                  />
+                </label>
+              ) : null}
+              {Array.isArray(editingUser.unitTerms) && editingUser.unitTerms.length > 0 ? (
+                <div className="overflow-x-auto rounded-lg border border-border/70">
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="px-2 py-1.5">Từ ngày</th>
+                        <th className="px-2 py-1.5">Đơn vị</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {editingUser.unitTerms.map((term) => (
+                        <tr key={term.id} className="border-b border-border/50">
+                          <td className="px-2 py-1.5 tabular-nums">{term.effectiveDate}</td>
+                          <td className="px-2 py-1.5">{term.unitName || `#${term.unitId}`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
+              <Button
+                type="button"
+                variant="ghost"
+                className="px-3 py-1.5 text-xs max-lg:min-h-11"
+                disabled={savingEdit}
+                onClick={closeUserEditor}
+              >
+                Huỷ
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                className="px-3 py-1.5 text-xs max-lg:min-h-11"
+                disabled={savingEdit || !editFullName.trim()}
+                onClick={saveUserEditor}
+              >
+                {savingEdit ? "Đang lưu…" : "Lưu"}
               </Button>
             </div>
           </div>

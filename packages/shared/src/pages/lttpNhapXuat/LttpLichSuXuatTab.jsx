@@ -50,6 +50,7 @@ export function LttpLichSuXuatTab({
   canWrite,
   storageUnitName,
   onRequestEdit,
+  recipientLocked = false,
 }) {
   const { confirm } = useConfirm();
   const isLgUp = useMediaQuery("(min-width: 1024px)");
@@ -103,7 +104,10 @@ export function LttpLichSuXuatTab({
       historyFiltersReadyRef.current = true;
       return;
     }
-    setFilterRecipientId((prev) => {
+      setFilterRecipientId((prev) => {
+      if (recipientLocked && storageUnitId != null) {
+        return String(storageUnitId);
+      }
       if (prev && units.some((u) => String(u.id) === prev)) {
         return prev;
       }
@@ -255,6 +259,7 @@ export function LttpLichSuXuatTab({
             onChange={(e) => setListTo(e.target.value)}
           />
         </label>
+        {recipientLocked ? null : (
         <label className="min-w-0 space-y-0.5 text-[10px] text-muted-foreground sm:col-span-2 lg:col-span-1">
           Đơn vị nhận
           <select
@@ -270,6 +275,7 @@ export function LttpLichSuXuatTab({
             ))}
           </select>
         </label>
+        )}
         <Button
           type="button"
           variant="secondary"

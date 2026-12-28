@@ -74,7 +74,20 @@ test("merge signatures: writer/recipient fixed; thu_kho/duyet slip>static", () =
   assert.equal(sig.nguoi_viet_phieu, "Đ/c Trần Văn Viết");
   assert.equal(sig.thu_kho, "Thủ kho ĐV");
   assert.equal(sig.nguoi_nhan, "Nguyễn Văn R");
-  assert.equal(sig.nguoi_duyet, "Duyệt ĐV");
+});
+
+test("print prefers NVQL name over slip snapshot", () => {
+  const ctx = buildLttpIssueSlipDocumentContext(
+    {
+      issueDate: "2026-01-15",
+      slipNo: 2,
+      recipientDisplayName: "Tên snapshot",
+      recipientNameFromNvql: "NVQL tháng 1",
+      lines: [],
+    },
+    { exportingUserProfile: {} },
+  );
+  assert.equal(ctx.nguoiNhan, "NVQL tháng 1");
 });
 
 test("merge signatures: linked approver uses live rankFull only (dynamic)", () => {

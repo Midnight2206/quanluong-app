@@ -1,49 +1,49 @@
 import { prisma } from "../../infra/database/prisma/prisma.client.js";
 import { CHUNG_TU_AGGREGATION_MODES } from "./chung-tu-category.constants.js";
 import { formatSystemPersonName } from "./chung-tu-signature-catalog.js";
+import { resolveNvqlRecipient } from "../../shared/users/nvql-recipient.service.js";
+import { currentYearMonth } from "../../shared/users/user-unit-term.js";
 
-function resolveRecipientPersonName(row, slipRecipientDisplayName = "") {
-  const fromSlip = String(slipRecipientDisplayName ?? "").trim();
-  if (fromSlip) return fromSlip;
-  const fromUser =
-    String(row?.user?.profile?.fullName ?? "").trim() ||
-    String(row?.user?.username ?? "").trim();
-  return fromUser;
+function resolveRecipientPersonName(nvqlUser, snapshotName = "") {
+  const fromNvql =
+    String(nvqlUser?.profile?.fullName ?? "").trim() ||
+    String(nvqlUser?.username ?? "").trim();
+  if (fromNvql) return fromNvql;
+  return String(snapshotName ?? "").trim();
 }
 
-function buildRecipientUnitFillFields(row, donVi = "") {
-  const nguoiNhanHang = resolveRecipientPersonName(row);
-  const person = formatSystemPersonName(row?.user);
+function buildRecipientUnitFillFields(nvqlUser, donVi = "", address = "", snapshotName = "") {
+  const nguoiNhanHang = resolveRecipientPersonName(nvqlUser, snapshotName);
+  const person = formatSystemPersonName(nvqlUser);
+  const diaChi =
+    String(address ?? "").trim() ||
+    String(nvqlUser?.profile?.department ?? "").trim();
   return {
     nguoiNhanHang,
     nguoiNhan: nguoiNhanHang,
     donVi,
-    diaChi: String(row?.user?.profile?.department ?? "").trim(),
+    diaChi,
     signatureName: person?.signatureName ?? nguoiNhanHang,
   };
 }
 
 /**
  * @param {number[]} recipientUnitIds
+ * @param {{ asOfDate?: string|Date, snapshotByUnitId?: Map<number, string> }} [options]
  * @returns {Promise<Map<number, { nguoiNhanHang: string, nguoiNhan: string, donVi: string, diaChi: string, signatureName: string }>>}
  */
-export async function loadRecipientUnitFillMap(recipientUnitIds) {
+export async function loadRecipientUnitFillMap(recipientUnitIds, options = {}) {
   const ids = [...new Set((recipientUnitIds ?? []).map(Number).filter((id) => id > 0))];
   const map = new Map();
   if (!ids.length) return map;
 
-  const [rows, units] = await Promise.all([
+  const asOfDate = options.asOfDate ?? `${currentYearMonth()}-01`;
+  const snapshotByUnitId = options.snapshotByUnitId instanceof Map ? options.snapshotByUnitId : new Map();
+
+  const [addressRows, units] = await Promise.all([
     prisma.lttpRecipientUnitDefaultUser.findMany({
       where: { recipientUnitId: { in: ids } },
-      select: {
-        recipientUnitId: true,
-        user: {
-          select: {
-            username: true,
-            profile: { select: { fullName: true, rankAbbr: true, department: true } },
-          },
-        },
-      },
+      select: { recipientUnitId: true, address: true },
     }),
     prisma.unit.findMany({
       where: { id: { in: ids } },
@@ -54,10 +54,21 @@ export async function loadRecipientUnitFillMap(recipientUnitIds) {
   const nameByUnitId = new Map(
     units.map((unit) => [Number(unit.id), String(unit.name ?? "").trim()]),
   );
-  const rowByUnitId = new Map(rows.map((row) => [Number(row.recipientUnitId), row]));
+  const addressByUnitId = new Map(
+    addressRows.map((row) => [Number(row.recipientUnitId), row.address ?? ""]),
+  );
 
   for (const id of ids) {
-    map.set(id, buildRecipientUnitFillFields(rowByUnitId.get(id), nameByUnitId.get(id) ?? ""));
+    const nvql = await resolveNvqlRecipient({ unitId: id, asOfDate });
+    map.set(
+      id,
+      buildRecipientUnitFillFields(
+        nvql.user,
+        nameByUnitId.get(id) ?? "",
+        addressByUnitId.get(id) ?? "",
+        snapshotByUnitId.get(id) ?? "",
+      ),
+    );
   }
   return map;
 }
@@ -91,7 +102,18 @@ export async function attachRecipientUnitFillToMonthlyContexts(monthly, { aggreg
   const unitIds = (monthly?.sheetContexts ?? [])
     .map((ctx) => Number(ctx.recipientUnitId))
     .filter((id) => id > 0);
-  const fillMap = await loadRecipientUnitFillMap(unitIds);
+  const fillMap = new Map();
+  for (const ctx of monthly?.sheetContexts ?? []) {
+    const uid = Number(ctx.recipientUnitId);
+    if (!(uid > 0)) continue;
+    const asOfDate = ctx.periodDate || ctx.issueDate || `${currentYearMonth()}-01`;
+    const snapshot = String(ctx.recipientDisplayName ?? "").trim();
+    const one = await loadRecipientUnitFillMap([uid], {
+      asOfDate,
+      snapshotByUnitId: snapshot ? new Map([[uid, snapshot]]) : undefined,
+    });
+    fillMap.set(uid, one.get(uid));
+  }
 
   for (const ctx of monthly?.sheetContexts ?? []) {
     const uid = Number(ctx.recipientUnitId);
@@ -128,10 +150,14 @@ export async function resolveRecipientUnitFillForSlip(slip) {
       ...(unitName ? { recipientUnitName: unitName } : {}),
     };
   }
-  const fillMap = await loadRecipientUnitFillMap([uid]);
-  const base = fillMap.get(uid) ?? buildRecipientUnitFillFields(undefined, unitName);
-  const nguoiNhanHang =
-    String(slip?.recipientDisplayName ?? "").trim() || base.nguoiNhanHang || "";
+  const asOfDate = slip?.issueDate || slip?.receivedDate || `${currentYearMonth()}-01`;
+  const snapshot = String(slip?.recipientDisplayName ?? "").trim();
+  const fillMap = await loadRecipientUnitFillMap([uid], {
+    asOfDate,
+    snapshotByUnitId: snapshot ? new Map([[uid, snapshot]]) : undefined,
+  });
+  const base = fillMap.get(uid) ?? buildRecipientUnitFillFields(undefined, unitName, "", snapshot);
+  const nguoiNhanHang = base.nguoiNhanHang || snapshot || "";
   return {
     nguoiNhanHang,
     nguoiNhan: nguoiNhanHang,

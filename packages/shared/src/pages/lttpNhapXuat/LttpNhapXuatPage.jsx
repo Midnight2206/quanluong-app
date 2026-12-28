@@ -75,6 +75,7 @@ export function LttpNhapXuatPage() {
   const user = useCurrentUser();
   const canRead = useHasPermission(PERMISSIONS.LTTP_ISSUE_SLIPS_READ);
   const canWrite = useHasPermission(PERMISSIONS.LTTP_ISSUE_SLIPS_WRITE);
+  const isNvql = user?.type?.name === "nvql";
   const canEditApprover =
     user?.type?.name === "admin" || user?.type?.name === "superadmin";
   const canPickUnits = useHasPermission(PERMISSIONS.UNITS_READ);
@@ -245,6 +246,15 @@ export function LttpNhapXuatPage() {
           {effectiveUnitId == null ? (
             <p className="text-xs text-destructive">Chưa có đơn vị làm việc — gán đơn vị cho tài khoản.</p>
           ) : (
+            isNvql ? (
+              <LttpLichSuXuatTab
+                storageUnitId={effectiveUnitId}
+                storageUnitName={unitLabel}
+                units={[{ id: effectiveUnitId, name: unitLabel ?? `Đơn vị #${effectiveUnitId}` }]}
+                canWrite={false}
+                recipientLocked
+              />
+            ) : (
             <TabPanel
               key={tabRemountKey}
               scrollablePanel={false}
@@ -325,6 +335,7 @@ export function LttpNhapXuatPage() {
                 },
               ]}
             />
+            )
           )}
         </CardContent>
       </Card>

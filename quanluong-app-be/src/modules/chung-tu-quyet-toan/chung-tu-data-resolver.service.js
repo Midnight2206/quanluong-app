@@ -1157,7 +1157,7 @@ export async function resolveChungTuContext({
       quyenSo: baseSettings.quyenSo || slip.bookMmyy || "",
       signerWriter: baseSettings.signerWriter || slip.signerWriter || "",
       signerApprover: baseSettings.signerApprover || slip.signerApprover || "",
-      signerRecipient: slip.signerRecipient || slip.recipientDisplayName || slip.recipientUnit?.name || "",
+      signerRecipient: slip.signerRecipient || slip.recipientUnit?.name || "",
       warehouseFrom: baseSettings.warehouseFrom || slip.warehouseFrom || "",
       printLine1: slip.printLine1 || "",
       printLine2: slip.printLine2 || baseSettings.printLine2 || "",

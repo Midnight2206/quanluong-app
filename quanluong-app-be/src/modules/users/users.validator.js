@@ -31,6 +31,8 @@ const patchUserBodySchema = createUserBodySchema
   .extend({
     password: z.string().min(8).optional(),
     profile: userProfileSchema.partial().optional(),
+    unitEffectiveMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+    confirmReplaceNvql: z.boolean().optional(),
   });
 
 const replaceUserBodySchema = createUserBodySchema;

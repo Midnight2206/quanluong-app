@@ -27,6 +27,15 @@ test("create form shows phone except when the selected type is superadmin", () =
   assert.doesNotMatch(source, /phoneVerifiedAt/);
 });
 
+test("level-2 user editor can assign NVQL and month transfer", () => {
+  assert.match(source, /canEditLevel2User/);
+  assert.match(source, /unitEffectiveMonth/);
+  assert.match(source, /confirmReplaceNvql/);
+  assert.match(source, /userTypeLabel/);
+  assert.match(source, /Hiệu lực từ tháng/);
+  assert.match(source, /unitTerms/);
+});
+
 test("declares unitId state before deriving selected unit depth", () => {
   const stateDeclaration = source.indexOf("const [unitId, setUnitId] = useState");
   const derivedDepth = source.indexOf("const selectedUnitDepth = useMemo");

@@ -35,6 +35,20 @@ const TYPE_PRESENTATION = Object.freeze({
     icon: "FilePlus",
     tone: "info",
   }),
+  "slip.updated": Object.freeze({
+    known: true,
+    groupId: "slips",
+    label: "Phiếu sửa",
+    icon: "FilePlus",
+    tone: "info",
+  }),
+  "slip.deleted": Object.freeze({
+    known: true,
+    groupId: "slips",
+    label: "Phiếu xóa",
+    icon: "FileClock",
+    tone: "warning",
+  }),
   "stock.negative": Object.freeze({
     known: true,
     groupId: "stock",

@@ -21,6 +21,7 @@ import {
   setWarehouseBuyerTerm,
 } from "./lttp-warehouse-buyer.service.js";
 import { LTTP_ISSUE_SLIP_PRICE_KIND, LTTP_OTHER_GROUP_CODE } from "./lttp.constants.js";
+import { resolveNvqlRecipient } from "../../shared/users/nvql-recipient.service.js";
 
 const commodityInclude = {
   group: true,
@@ -1389,16 +1390,16 @@ async function createIssueSlip(payload, userId, scope, effectiveUnitIds, dataSco
     actorUserId: userId,
   });
   if (recipientUnitId) {
-    const { queueLevel2SlipCreated } = await import("../notifications/notifications.events.js");
+    const { queueNvqlIssueSlipNotify } = await import("../notifications/notifications.events.js");
     const dateYmd = issueD.toISOString().slice(0, 10);
-    queueLevel2SlipCreated({
-      unitId: recipientUnitId,
+    queueNvqlIssueSlipNotify({
+      recipientUnitId,
       dateYmd,
+      slipId: slip.id,
       slipNo: slip.slipNo,
       note: slip.note,
-      href: `/lttp-nhap-xuat?tab=lich-su&date=${dateYmd}&slipId=${slip.id}`,
       actorUserId: userId,
-      title: "Phiếu xuất LTTP mới",
+      kind: "created",
     });
   }
   return { ...mapIssueSlip(slip), ledgerNotices };
@@ -1688,6 +1689,18 @@ async function updateIssueSlip(id, payload, scope, effectiveUnitIds, dataScope, 
       actorUserId: existing.createdById,
     }));
   }
+  if (recipientUnitId) {
+    const { queueNvqlIssueSlipNotify } = await import("../notifications/notifications.events.js");
+    queueNvqlIssueSlipNotify({
+      recipientUnitId,
+      dateYmd,
+      slipId: slip.id,
+      slipNo: slip.slipNo,
+      note: slip.note,
+      actorUserId: existing.createdById,
+      kind: "updated",
+    });
+  }
   return { ...mapIssueSlip(slip), ledgerNotices };
 }
 
@@ -1786,18 +1799,32 @@ async function listIssueSlips(
   scope,
   effectiveUnitIds,
   dataScope,
+  actor = null,
 ) {
-  assertLttpLogicalMatchesDataScope(unitId, dataScope);
-  assertUnitIdInScope(unitId, scope);
-  assertUnitInEffectiveBranch(unitId, effectiveUnitIds);
-  const storageUnitId = dataScope.storageUnitId;
   const fromD = from && String(from).trim() !== "" ? parseDateOnly(from) : null;
   const toD = to && String(to).trim() !== "" ? parseDateOnly(to) : null;
-  const where = { unitId: storageUnitId };
-  const ruid = recipientUnitId != null && recipientUnitId !== "" ? Number(recipientUnitId) : null;
-  if (ruid != null && Number.isInteger(ruid) && ruid > 0) {
-    assertUnitInEffectiveBranch(ruid, effectiveUnitIds);
-    where.recipientUnitId = ruid;
+  let where;
+  if (isNvqlActor(actor)) {
+    const own = Number(actor?.unitId);
+    if (!Number.isInteger(own) || own <= 0) {
+      throw new AppError({
+        message: "Tài khoản chưa gán đơn vị.",
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+    }
+    where = { recipientUnitId: own };
+  } else {
+    assertLttpLogicalMatchesDataScope(unitId, dataScope);
+    assertUnitIdInScope(unitId, scope);
+    assertUnitInEffectiveBranch(unitId, effectiveUnitIds);
+    const storageUnitId = dataScope.storageUnitId;
+    where = { unitId: storageUnitId };
+    const ruid = recipientUnitId != null && recipientUnitId !== "" ? Number(recipientUnitId) : null;
+    if (ruid != null && Number.isInteger(ruid) && ruid > 0) {
+      assertUnitInEffectiveBranch(ruid, effectiveUnitIds);
+      where.recipientUnitId = ruid;
+    }
   }
   if (fromD && toD) {
     where.issueDate = { gte: fromD, lte: toD };
@@ -1821,8 +1848,23 @@ async function listIssueSlips(
       include: issueSlipInclude,
     }),
   ]);
+  const items = [];
+  for (const slip of rows) {
+    const mapped = mapIssueSlip(slip);
+    if (mapped.recipientUnitId != null) {
+      const nvql = await resolveNvqlRecipient({
+        unitId: mapped.recipientUnitId,
+        asOfDate: mapped.issueDate,
+      });
+      mapped.recipientNameFromNvql = nvql.name || null;
+      if (nvql.name) {
+        mapped.recipientDisplayName = nvql.name;
+      }
+    }
+    items.push(mapped);
+  }
   return {
-    items: rows.map(mapIssueSlip),
+    items,
     total,
     page,
     pageSize,
@@ -2062,7 +2104,25 @@ async function getIssueSlipUnitIdById(id) {
   return row?.unitId ?? null;
 }
 
-async function getIssueSlipById(id, scope, effectiveUnitIds, dataScope) {
+function isNvqlActor(actor) {
+  return actor?.type?.name === "nvql";
+}
+
+function assertNvqlMayReadSlip(slip, actor) {
+  if (!isNvqlActor(actor)) {
+    return;
+  }
+  const own = Number(actor?.unitId);
+  if (!Number.isInteger(own) || own <= 0 || Number(slip.recipientUnitId) !== own) {
+    throw new AppError({
+      message: "Không tìm thấy phiếu",
+      statusCode: 404,
+      code: ERROR_CODES.NOT_FOUND,
+    });
+  }
+}
+
+async function getIssueSlipById(id, scope, effectiveUnitIds, dataScope, actor = null) {
   const slip = await prisma.lttpIssueSlip.findFirst({
     where: { id },
     include: issueSlipInclude,
@@ -2074,32 +2134,30 @@ async function getIssueSlipById(id, scope, effectiveUnitIds, dataScope) {
       code: ERROR_CODES.NOT_FOUND,
     });
   }
-  assertCommodityRowStorage(slip.unitId, dataScope);
-  assertUnitIdInScope(dataScope.logicalUnitId, scope);
-  assertUnitInEffectiveBranch(dataScope.logicalUnitId, effectiveUnitIds);
+  if (isNvqlActor(actor)) {
+    assertNvqlMayReadSlip(slip, actor);
+  } else {
+    assertCommodityRowStorage(slip.unitId, dataScope);
+    assertUnitIdInScope(dataScope.logicalUnitId, scope);
+    assertUnitInEffectiveBranch(dataScope.logicalUnitId, effectiveUnitIds);
+  }
   const mapped = mapIssueSlip(slip);
-  /** Cùng khóa `unitId` với `upsertIssueFormDefaults` (dataScope.storageUnitId === slip.unitId sau assertCommodityRowStorage). */
   const defaults = await prisma.lttpUnitIssueFormDefaults.findUnique({
-    where: { unitId: dataScope.storageUnitId },
+    where: { unitId: slip.unitId },
   });
-  let recipientNameFromUnitDefault = null;
+  let recipientNameFromNvql = null;
   if (mapped.recipientUnitId != null) {
-    const defRow = await prisma.lttpRecipientUnitDefaultUser.findUnique({
-      where: { recipientUnitId: mapped.recipientUnitId },
-      include: {
-        user: { select: { username: true, profile: { select: { fullName: true } } } },
-      },
+    const nvql = await resolveNvqlRecipient({
+      unitId: mapped.recipientUnitId,
+      asOfDate: mapped.issueDate,
     });
-    const u = defRow?.user;
-    if (u) {
-      const fn = u.profile?.fullName?.trim();
-      recipientNameFromUnitDefault = fn || u.username || null;
-    }
+    recipientNameFromNvql = nvql.name || null;
   }
   return {
     ...mapped,
     printSettings: mapIssueFormDefaultsRow(defaults),
-    recipientNameFromUnitDefault,
+    recipientNameFromNvql,
+    recipientNameFromUnitDefault: recipientNameFromNvql,
   };
 }
 
@@ -2141,6 +2199,18 @@ async function deleteIssueSlip(id, scope, effectiveUnitIds, dataScope, callerUni
     console.error("[kitchen-receipt-sync] after deleteIssueSlip", err);
   }
   const ledgerNotices = await syncKitchenLedgerFromIssueSlip({ recipientUnitId, dateYmd, actorUserId });
+  if (recipientUnitId) {
+    const { queueNvqlIssueSlipNotify } = await import("../notifications/notifications.events.js");
+    queueNvqlIssueSlipNotify({
+      recipientUnitId,
+      dateYmd,
+      slipId: slip.id,
+      slipNo: slip.slipNo,
+      note: slip.note,
+      actorUserId,
+      kind: "deleted",
+    });
+  }
   return { ok: true, ledgerNotices };
 }
 
@@ -2941,7 +3011,13 @@ async function getRecipientDefaultUserByUnit({ recipientUnitId }, scope, effecti
     where: { recipientUnitId },
     select: { defaultUserId: true, address: true },
   });
-  return { recipientUnitId, userId: row?.defaultUserId ?? null, address: row?.address ?? null };
+  const nvql = await resolveNvqlRecipient({ unitId: recipientUnitId });
+  return {
+    recipientUnitId,
+    userId: nvql.user?.id ?? null,
+    address: row?.address ?? null,
+    fullName: nvql.name || null,
+  };
 }
 
 async function listRecipientDefaultUsersInScope(effectiveUnitIds) {
@@ -2962,7 +3038,8 @@ async function listRecipientDefaultUsersInScope(effectiveUnitIds) {
   };
 }
 
-async function putRecipientDefaultUser({ recipientUnitId, userId: userIdIn, address }, scope, effectiveUnitIds) {
+async function putRecipientDefaultUser(payload, scope, effectiveUnitIds) {
+  const { recipientUnitId, userId: userIdIn, address } = payload;
   const rid = Number(recipientUnitId);
   if (!Number.isInteger(rid) || rid <= 0) {
     throw new AppError({
@@ -2973,8 +3050,9 @@ async function putRecipientDefaultUser({ recipientUnitId, userId: userIdIn, addr
   }
   assertUnitIdInScope(rid, scope);
   assertUnitInEffectiveBranch(rid, effectiveUnitIds);
+  const userIdProvided = Object.hasOwn(payload, "userId");
   const userId = userIdIn != null && userIdIn !== "" ? Number(userIdIn) : null;
-  if (userId != null) {
+  if (userIdProvided && userId != null) {
     if (!Number.isInteger(userId) || userId <= 0) {
       throw new AppError({
         message: "userId không hợp lệ",
@@ -2991,15 +3069,15 @@ async function putRecipientDefaultUser({ recipientUnitId, userId: userIdIn, addr
     where: { recipientUnitId: rid },
     create: {
       recipientUnitId: rid,
-      defaultUserId: userId,
+      defaultUserId: userIdProvided ? userId : null,
       ...(addressValue !== undefined ? { address: addressValue } : {}),
     },
     update: {
-      defaultUserId: userId,
+      ...(userIdProvided ? { defaultUserId: userId } : {}),
       ...(addressValue !== undefined ? { address: addressValue } : {}),
     },
   });
-  return { ok: true, recipientUnitId: rid, userId, address: addressValue ?? null };
+  return { ok: true, recipientUnitId: rid, userId: userIdProvided ? userId : undefined, address: addressValue ?? null };
 }
 
 /**

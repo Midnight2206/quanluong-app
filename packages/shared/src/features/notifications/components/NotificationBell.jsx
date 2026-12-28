@@ -17,6 +17,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/utils/cn";
 import { NotificationEmptyState } from "./NotificationEmptyState";
 import { NotificationRow } from "./NotificationRow";
+import { slipNotificationAction } from "../slipNotificationOpen";
+import { openLttpIssueSlipPdfInTab } from "@/pages/lttpNhapXuat/lttpIssueSlipPdfOpen";
+import { notifyError } from "@/services/notify";
 
 function safeAppHref(href) {
   const value = String(href || "").trim();
@@ -65,13 +68,27 @@ export function NotificationBell() {
     return null;
   }
 
-  async function openItem(item) {
-    if (!item.isRead) {
-      try {
-        await markRead(item.id).unwrap();
-      } catch {
-        /* list stays usable */
+  function openItem(item) {
+    const action = slipNotificationAction(item);
+    if (action.kind === "pdf") {
+      const tab = window.open("about:blank", "_blank");
+      if (!item.isRead) {
+        void markRead(item.id).unwrap().catch(() => {});
       }
+      setOpen(false);
+      void openLttpIssueSlipPdfInTab(action.slipId, { targetWindow: tab });
+      return;
+    }
+    if (action.kind === "deleted") {
+      if (!item.isRead) {
+        void markRead(item.id).unwrap().catch(() => {});
+      }
+      setOpen(false);
+      notifyError("Phiếu đã bị xóa");
+      return;
+    }
+    if (!item.isRead) {
+      void markRead(item.id).unwrap().catch(() => {});
     }
     setOpen(false);
     startNavigationIntent();

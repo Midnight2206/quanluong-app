@@ -57,6 +57,65 @@ test("level-2 slip notifications are not collapsed across slips", async () => {
   assert.match(db.state.notifications[0].body, /gạo/);
 });
 
+test("issue slip create/update/delete notify the NVQL of the recipient unit", async () => {
+  const { notifyNvqlIssueSlip } = await import("./notifications.events.js");
+  const nvql = {
+    id: 21,
+    username: "nvql.a",
+    unitId: 20,
+    deletedAt: null,
+    isActive: true,
+    profile: { fullName: "NVQL A" },
+    userUnitTerms: [{ unitId: 20, effectiveDate: "2026-01-01" }],
+    type: { name: "nvql" },
+  };
+  const db = createMemoryDb({ users: [nvql, user(2, 20, "user")] });
+  db.user.findMany = async ({ where } = {}) => {
+    if (where?.type?.name === "nvql") return [nvql];
+    return [nvql];
+  };
+  const created = await notifyNvqlIssueSlip(
+    {
+      recipientUnitId: 20,
+      dateYmd: "2026-03-02",
+      slipId: 44,
+      slipNo: 5,
+      note: null,
+      kind: "created",
+    },
+    db,
+  );
+  const updated = await notifyNvqlIssueSlip(
+    {
+      recipientUnitId: 20,
+      dateYmd: "2026-03-02",
+      slipId: 44,
+      slipNo: 5,
+      kind: "updated",
+    },
+    db,
+  );
+  const deleted = await notifyNvqlIssueSlip(
+    {
+      recipientUnitId: 20,
+      dateYmd: "2026-03-02",
+      slipId: 44,
+      slipNo: 5,
+      kind: "deleted",
+    },
+    db,
+  );
+  assert.equal(created.length, 1);
+  assert.equal(updated.length, 1);
+  assert.equal(deleted.length, 1);
+  assert.equal(db.state.notifications.every((row) => row.recipientUserId === 21), true);
+  assert.equal(db.state.notifications[0].type, "slip.created");
+  assert.equal(db.state.notifications[1].type, "slip.updated");
+  assert.equal(db.state.notifications[2].type, "slip.deleted");
+  assert.match(db.state.notifications[2].body, /Phiếu đã bị xóa/);
+  assert.match(db.state.notifications[0].href, /slipId=44/);
+});
+
 test("level-1 price change notifies level-1 admins once per item", async () => {
   const db = createMemoryDb({
     users: [user(8, 1, "admin"), user(9, 1, "user")],

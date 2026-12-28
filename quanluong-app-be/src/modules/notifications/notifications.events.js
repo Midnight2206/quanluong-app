@@ -289,6 +289,64 @@ function queueLevel2SlipCreated(payload) {
   scheduleNotify(() => notifyLevel2SlipCreated(payload));
 }
 
+function slipNotifyCopy(kind, { dateYmd, slipNo, note }) {
+  const noteText = String(note || "").trim();
+  const base = `Ngày ${dateYmd}, số phiếu ${slipNo}.`;
+  if (kind === "updated") {
+    return { title: "Phiếu xuất LTTP đã sửa", body: noteText ? `${base} ${noteText}` : base };
+  }
+  if (kind === "deleted") {
+    return { title: "Phiếu xuất LTTP đã xóa", body: `${base} Phiếu đã bị xóa.` };
+  }
+  return { title: "Phiếu xuất LTTP mới", body: slipCreatedBody({ dateYmd, slipNo, note }) };
+}
+
+async function notifyNvqlIssueSlip(
+  { recipientUnitId, dateYmd, slipId, slipNo, note, actorUserId, kind },
+  db = defaultPrisma,
+) {
+  const unitId = Number(recipientUnitId);
+  if (!Number.isInteger(unitId) || unitId <= 0) {
+    return [];
+  }
+  const { resolveNvqlRecipient } = await import("../../shared/users/nvql-recipient.service.js");
+  const resolved = await resolveNvqlRecipient(
+    { unitId, asOfDate: dateYmd, fallbackCurrent: true },
+    db,
+  );
+  if (!resolved.user) {
+    return [];
+  }
+  const copy = slipNotifyCopy(kind, { dateYmd, slipNo, note });
+  const type =
+    kind === "updated"
+      ? NOTIFICATION_TYPES.SLIP_UPDATED
+      : kind === "deleted"
+        ? NOTIFICATION_TYPES.SLIP_DELETED
+        : NOTIFICATION_TYPES.SLIP_CREATED;
+  const href =
+    kind === "deleted"
+      ? `/thong-bao?slipDeleted=1&slipId=${slipId}`
+      : `/lttp-nhap-xuat?tab=lich-su&date=${dateYmd}&slipId=${slipId}`;
+  return createForRecipients(
+    [resolved.user],
+    {
+      type,
+      severity: kind === "deleted" ? NOTIFICATION_SEVERITY.WARNING : NOTIFICATION_SEVERITY.INFO,
+      title: copy.title,
+      body: copy.body,
+      href,
+      unitId,
+      actorUserId,
+    },
+    db,
+  );
+}
+
+function queueNvqlIssueSlipNotify(payload) {
+  scheduleNotify(() => notifyNvqlIssueSlip(payload));
+}
+
 async function notifyPriceChanged({ storageUnitId, actorUserId, changes }, db = defaultPrisma) {
   if (!changes?.length) return [];
   const users = await listActiveUnitUsers(storageUnitId, db);
@@ -358,6 +416,8 @@ export {
   queueKitchenNotify,
   notifyLevel2SlipCreated,
   queueLevel2SlipCreated,
+  notifyNvqlIssueSlip,
+  queueNvqlIssueSlipNotify,
   notifyPriceChanged,
   queuePriceChangeNotify,
   notifyCommodityChanged,

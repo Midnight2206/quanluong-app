@@ -13,6 +13,17 @@ const emptyState = readFileSync(
   "utf8",
 );
 
+test("slip created/updated open PDF in the click handler; deleted warns", () => {
+  assert.match(bell, /slipNotificationAction/);
+  assert.match(page, /slipNotificationAction/);
+  assert.match(bell, /openLttpIssueSlipPdfInTab/);
+  assert.match(page, /openLttpIssueSlipPdfInTab/);
+  assert.match(bell, /Phiếu đã bị xóa/);
+  assert.match(page, /Phiếu đã bị xóa/);
+  assert.match(bell, /window\.open\("about:blank"/);
+  assert.match(page, /window\.open\("about:blank"/);
+});
+
 test("bell and page share classified rows", () => {
   assert.match(bell, /NotificationRow/);
   assert.match(page, /NotificationRow/);

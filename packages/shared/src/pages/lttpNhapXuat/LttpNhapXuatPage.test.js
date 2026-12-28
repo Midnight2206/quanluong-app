@@ -38,6 +38,12 @@ test("Nhập xuất has a Cài đặt tab on its own route and drops old setting
   assert.doesNotMatch(source, /LttpNguoiNhanBulkModal/);
 });
 
+test("NVQL sees only issue history without secondary tabs", () => {
+  assert.match(source, /isNvql/);
+  assert.match(source, /recipientLocked/);
+  assert.match(source, /user\?\.type\?\.name === "nvql"/);
+});
+
 test("sticky markers override positional utility classes", () => {
   assert.match(
     globalCss,

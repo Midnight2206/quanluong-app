@@ -7,6 +7,8 @@ const NOTIFICATION_TYPES = Object.freeze({
   STOCK_NEGATIVE: "stock.negative",
   STOCK_LOW: "stock.low",
   SLIP_CREATED: "slip.created",
+  SLIP_UPDATED: "slip.updated",
+  SLIP_DELETED: "slip.deleted",
   PRICE_CHANGED: "price.changed",
   COMMODITY_CHANGED: "commodity.changed",
   BROADCAST: "broadcast",
