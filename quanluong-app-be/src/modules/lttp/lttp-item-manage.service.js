@@ -41,6 +41,10 @@ function assertScope(unitId, scope, effectiveUnitIds, dataScope) {
   }
 }
 
+function assertItemManageScope(scope, effectiveUnitIds, dataScope) {
+  assertScope(dataScope.logicalUnitId, scope, effectiveUnitIds, dataScope);
+}
+
 function hasFilter(query) {
   return Boolean(
     query.groupId ||
@@ -122,18 +126,7 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
       code: ERROR_CODES.FORBIDDEN,
     });
   }
-  assertUnitIdInScope(dataScope.logicalUnitId, scope);
-  if (
-    Array.isArray(effectiveUnitIds) &&
-    effectiveUnitIds.length &&
-    !effectiveUnitIds.map(Number).includes(Number(dataScope.logicalUnitId))
-  ) {
-    throw new AppError({
-      message: "Đơn vị ngoài nhánh được phép",
-      statusCode: 403,
-      code: ERROR_CODES.FORBIDDEN,
-    });
-  }
+  assertItemManageScope(scope, effectiveUnitIds, dataScope);
   const asOf = parseDateOnly(query.date || new Date().toISOString().slice(0, 10));
   const prices = await lookupPricesAsOf(prisma, {
     storageUnitId: dataScope.storageUnitId,
@@ -288,6 +281,7 @@ async function describePriceChanges(changes) {
 }
 
 export {
+  assertItemManageScope,
   describePriceChanges,
   getItemManageDetail,
   listPriceBoard,
