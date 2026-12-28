@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { Prisma } from "@prisma/client";
-import XLSX from "xlsx";
+import { neutralizeExcelFormula, sanitizeExcelText } from "./lttp-excel-sanitize.js";
 import { prisma } from "../../infra/database/prisma/prisma.client.js";
 import { AppError } from "../../errors/app-error.js";
 import { ERROR_CODES } from "../../errors/error-codes.js";
@@ -250,14 +250,6 @@ function parseDateOnly(input) {
   const mo = Number(m[2]);
   const d = Number(m[3]);
   return new Date(Date.UTC(y, mo - 1, d));
-}
-
-function numOrNull(v) {
-  if (v == null || v === "") {
-    return null;
-  }
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
 }
 
 function mapCommodity(row) {
@@ -784,7 +776,6 @@ async function buildPriceImportTemplateBuffer({ unitId, date }, scope, effective
     { width: 12 },
   ];
 
-  // Cột 8 (H): giá đối tác (bảng tách) — cell tiêu đề H để trống, đọc khi import, cập nhật LttpPartnerPriceTable.
   const header = ws.addRow([
     "Mã",
     "Tên",
@@ -793,9 +784,9 @@ async function buildPriceImportTemplateBuffer({ unitId, date }, scope, effective
     "Tỷ lệ QĐ",
     "Đơn giá",
     "Giá TGSX",
+    "Giá đối tác",
   ]);
   header.font = { bold: true };
-  header.getCell(8);
 
   for (const c of commodities) {
     const pr = rowByCid.get(c.id);
@@ -805,10 +796,10 @@ async function buildPriceImportTemplateBuffer({ unitId, date }, scope, effective
     const ptn = pRaw != null ? Number(pRaw) : null;
     const isOther = c.group?.code === LTTP_OTHER_GROUP_CODE;
     ws.addRow([
-      c.code,
-      c.name,
-      c.measureUnit,
-      c.group?.name ?? "",
+      neutralizeExcelFormula(sanitizeExcelText(c.code, { maxLength: 64 })),
+      neutralizeExcelFormula(sanitizeExcelText(c.name, { maxLength: 255 })),
+      neutralizeExcelFormula(sanitizeExcelText(c.measureUnit, { maxLength: 64 })),
+      neutralizeExcelFormula(sanitizeExcelText(c.group?.name ?? "", { maxLength: 255 })),
       isOther ? "" : c.conversionRate != null ? Number(c.conversionRate) : "",
       up != null && Number.isFinite(up) ? up : 0,
       tg != null && Number.isFinite(tg) ? tg : "",
@@ -2472,334 +2463,6 @@ async function deletePriceTable(id, scope, effectiveUnitIds, dataScope) {
   });
 }
 
-function normalizeHeaderCell(v) {
-  if (v == null) {
-    return "";
-  }
-  return String(v)
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    /** «Đơn giá» — chữ đ (U+0111) không tách thành d + dấu → cần gộp về d để khớp alias «don gia». */
-    .replace(/\u0111/g, "d")
-    .replace(/\u0110/g, "d")
-    .replace(/\s+/g, " ");
-}
-
-function pickColumnIndex(headerRow, aliases) {
-  for (let i = 0; i < headerRow.length; i += 1) {
-    const h = normalizeHeaderCell(headerRow[i]);
-    if (!h) {
-      continue;
-    }
-    for (const a of aliases) {
-      if (h === a || h.startsWith(`${a} `) || h.endsWith(` ${a}`) || h.includes(` ${a} `)) {
-        return i;
-      }
-    }
-  }
-  return -1;
-}
-
-/** Chuẩn hóa tên nhóm từ ô Excel để khớp với tên trong DB (không phân biệt hoa thường, bỏ dấu). */
-function normalizeGroupMatchKey(v) {
-  return normalizeHeaderCell(v);
-}
-
-/**
- * Import: ưu tiên cột «Tên nhóm»; file cũ có «Mã nhóm» vẫn đọc được theo code.
- */
-function createExcelGroupResolver(activeGroups) {
-  const other = activeGroups.find((g) => g.code === LTTP_OTHER_GROUP_CODE);
-  if (!other) {
-    throw new AppError({
-      message: "Thiếu nhóm mặc định «Khác» — chạy migration hoặc liên hệ quản trị.",
-      statusCode: 500,
-      code: ERROR_CODES.INTERNAL_SERVER_ERROR,
-    });
-  }
-  const idByNormName = new Map();
-  for (const g of activeGroups) {
-    const k = normalizeGroupMatchKey(g.name);
-    if (idByNormName.has(k) && idByNormName.get(k) !== g.id) {
-      throw new AppError({
-        message: `Hai nhóm có tên trùng sau chuẩn hóa — đổi tên hiển thị cho một trong các nhóm: «${g.name}».`,
-        statusCode: 409,
-        code: ERROR_CODES.CONFLICT,
-      });
-    }
-    idByNormName.set(k, g.id);
-  }
-  const idByCode = new Map(activeGroups.map((g) => [String(g.code).trim().toLowerCase(), g.id]));
-
-  function resolve(groupNameRaw, groupCodeRaw) {
-    const name = String(groupNameRaw ?? "").trim();
-    const code = String(groupCodeRaw ?? "").trim();
-    if (name) {
-      const id = idByNormName.get(normalizeGroupMatchKey(name));
-      if (!id) {
-        throw new AppError({
-          message: `Tên nhóm «${name}» không khớp nhóm đang hiệu lực. Chọn đúng tên trong dropdown mẫu Excel hoặc để trống nếu là nhóm Khác.`,
-          statusCode: 400,
-          code: ERROR_CODES.VALIDATION_ERROR,
-        });
-      }
-      return id;
-    }
-    if (code) {
-      const id = idByCode.get(code.toLowerCase());
-      if (!id) {
-        throw new AppError({
-          message: `Mã nhóm «${code}» không tồn tại hoặc đã ngưng. Dùng file mẫu mới (cột «Tên nhóm»).`,
-          statusCode: 400,
-          code: ERROR_CODES.VALIDATION_ERROR,
-        });
-      }
-      return id;
-    }
-    return other.id;
-  }
-
-  const byId = new Map(activeGroups.map((g) => [g.id, g]));
-  return { resolve, byId };
-}
-
-function parseExcelBuffer(buffer) {
-  const wb = XLSX.read(buffer, { type: "buffer" });
-  const sheetName = wb.SheetNames[0];
-  const sheet = wb.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-  if (!rows.length) {
-    throw new AppError({
-      message: "File Excel không có dữ liệu",
-      statusCode: 400,
-      code: ERROR_CODES.VALIDATION_ERROR,
-    });
-  }
-  const headerRow = rows[0].map((c) => c);
-  const ix = {
-    code: pickColumnIndex(headerRow, ["ma", "ma hang", "ma so", "sku"]),
-    name: pickColumnIndex(headerRow, ["ten", "ten hang", "ten mat hang", "ten vat tu"]),
-    measure: pickColumnIndex(headerRow, ["dvt", "don vi tinh", "donvitinh"]),
-    unitPrice: pickColumnIndex(headerRow, ["don gia", "dongia", "gia ban"]),
-    tgsx: pickColumnIndex(headerRow, ["tgsx", "gia tgsx", "gia thanh sx"]),
-    groupName: pickColumnIndex(headerRow, ["ten nhom", "ten nhom lttp", "ten phan loai"]),
-    groupCode: pickColumnIndex(headerRow, ["ma nhom", "manhom", "nhom ma"]),
-    conversion: pickColumnIndex(headerRow, ["ty le", "ti le", "he so", "quy doi", "heso quydoi"]),
-  };
-  if (ix.code < 0 || ix.unitPrice < 0) {
-    throw new AppError({
-      message:
-        "Cần cột mã hàng và đơn giá (dòng 1 là tiêu đề, ví dụ: «Mã», «Đơn giá»).",
-      statusCode: 400,
-      code: ERROR_CODES.VALIDATION_ERROR,
-    });
-  }
-  let hasPartnerColumn = false;
-  for (let rr = 1; rr < rows.length; rr += 1) {
-    const rowX = rows[rr];
-    if (rowX && rowX.length > 7) {
-      hasPartnerColumn = true;
-      break;
-    }
-  }
-  const out = [];
-  for (let r = 1; r < rows.length; r += 1) {
-    const row = rows[r];
-    if (!row || !row.length) {
-      continue;
-    }
-    const code = String(row[ix.code] ?? "").trim();
-    if (!code) {
-      continue;
-    }
-    const name = ix.name >= 0 ? String(row[ix.name] ?? "").trim() : code;
-    const measureUnit = ix.measure >= 0 ? String(row[ix.measure] ?? "").trim() : "—";
-    const up = numOrNull(row[ix.unitPrice]);
-    if (up == null) {
-      continue;
-    }
-    const tgsx = ix.tgsx >= 0 ? numOrNull(row[ix.tgsx]) : null;
-    const groupName =
-      ix.groupName >= 0 ? String(row[ix.groupName] ?? "").trim() || null : null;
-    const groupCode =
-      ix.groupCode >= 0 ? String(row[ix.groupCode] ?? "").trim() || null : null;
-    const conv = ix.conversion >= 0 ? numOrNull(row[ix.conversion]) : null;
-    /** Cột H (sau «Giá TGSX»): giá đối tác cho bảng tách; ô trống → 0 khi import. Không cột H → tất cả 0. */
-    const partnerUnitPrice = row.length > 7 ? numOrNull(row[7]) : null;
-    out.push({
-      code,
-      name: name || code,
-      measureUnit: measureUnit || "—",
-      unitPrice: up,
-      tgsxPrice: tgsx,
-      groupName,
-      groupCode,
-      conversionRate: conv,
-      partnerUnitPrice,
-    });
-  }
-  if (!out.length) {
-    throw new AppError({
-      message: "Không đọc được dòng dữ liệu hợp lệ",
-      statusCode: 400,
-      code: ERROR_CODES.VALIDATION_ERROR,
-    });
-  }
-  return { items: out, hasPartnerColumn };
-}
-
-async function importPriceTableFromExcel({ buffer, unitId, effectiveDate, note, confirmOverwrite, actorUserId }, scope, effectiveUnitIds, dataScope) {
-  await assertSharedKindWriteAllowed(dataScope);
-  assertLttpLogicalMatchesDataScope(unitId, dataScope);
-  assertUnitIdInScope(unitId, scope);
-  assertUnitInEffectiveBranch(unitId, effectiveUnitIds);
-  const storageUnitId = dataScope.storageUnitId;
-  const { items: rawParsed, hasPartnerColumn } = parseExcelBuffer(buffer);
-  const activeGroups = await prisma.lttpFoodGroup.findMany({
-    where: { isActive: true },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-  });
-  const { resolve, byId } = createExcelGroupResolver(activeGroups);
-  const enriched = [];
-  for (const p of rawParsed) {
-    const groupId = resolve(p.groupName, p.groupCode);
-    const g = byId.get(groupId);
-    await assertConversionMatchesGroup(
-      groupId,
-      g?.code === LTTP_OTHER_GROUP_CODE ? null : p.conversionRate,
-    );
-    const convFinal =
-      g?.code === LTTP_OTHER_GROUP_CODE
-        ? null
-        : p.conversionRate != null
-          ? String(p.conversionRate)
-          : null;
-    enriched.push({ ...p, groupId, convFinal });
-  }
-  const parsed = enriched;
-  const ed = parseDateOnly(effectiveDate);
-  const codeList = [...new Set(parsed.map((p) => p.code))];
-  const existingComm = await prisma.lttpCommodity.findMany({
-    where: { unitId: storageUnitId, code: { in: codeList } },
-  });
-  const byCode = new Map(existingComm.map((c) => [c.code, c]));
-  if (!confirmOverwrite && existingComm.length) {
-    const { findDateConflicts } = await import("./lttp-price-history.js");
-    const conflicts = await findDateConflicts(prisma, {
-      commodityIds: existingComm.map((row) => row.id),
-      effectiveDate: ed,
-    });
-    if (conflicts.length) {
-      throw new AppError({
-        message: "Một số mặt hàng đã có giá đúng ngày áp dụng này.",
-        statusCode: 409,
-        code: ERROR_CODES.CONFLICT,
-        details: { conflicts, needsConfirm: true },
-      });
-    }
-  }
-
-  const missingCodes = codeList.filter((c) => !byCode.has(c));
-  if (missingCodes.length) {
-    const seen = new Set();
-    for (const p of parsed) {
-      if (byCode.has(p.code) || seen.has(p.code)) {
-        continue;
-      }
-      seen.add(p.code);
-      const row = await prisma.lttpCommodity.create({
-        data: {
-          unitId: storageUnitId,
-          groupId: p.groupId,
-          code: p.code,
-          name: p.name,
-          measureUnit: p.measureUnit,
-          conversionRate: p.convFinal,
-          isActive: true,
-        },
-      });
-      byCode.set(p.code, row);
-    }
-  }
-
-  for (const p of parsed) {
-    const c = byCode.get(p.code);
-    if (!c) {
-      continue;
-    }
-    await prisma.lttpCommodity.update({
-      where: { id: c.id },
-      data: {
-        name: p.name,
-        measureUnit: p.measureUnit,
-        groupId: p.groupId,
-        conversionRate: p.convFinal,
-      },
-    });
-  }
-
-  const refreshed = await prisma.lttpCommodity.findMany({
-    where: { unitId: storageUnitId, code: { in: codeList } },
-  });
-  const idByCode = new Map(refreshed.map((c) => [c.code, c.id]));
-  const rowPayload = [];
-  for (const p of parsed) {
-    const cid = idByCode.get(p.code);
-    if (!cid) {
-      continue;
-    }
-    rowPayload.push({
-      commodityId: cid,
-      unitPrice: p.unitPrice,
-      tgsxPrice: p.tgsxPrice,
-      partnerUnitPrice: null,
-    });
-  }
-  const lastByCid = new Map();
-  for (const r of rowPayload) {
-    lastByCid.set(r.commodityId, r);
-  }
-  const main = await createPriceTable(
-    {
-      unitId,
-      effectiveDate: ed,
-      note: note ?? null,
-      rows: [...lastByCid.values()],
-      confirmOverwrite: Boolean(confirmOverwrite),
-      actorUserId: actorUserId ?? null,
-    },
-    scope,
-    effectiveUnitIds,
-    dataScope,
-  );
-
-  const lastParsedByCode = new Map();
-  for (const p of parsed) {
-    lastParsedByCode.set(p.code, p);
-  }
-  const partnerRows = [];
-  for (const cid of lastByCid.keys()) {
-    const comm = refreshed.find((c) => c.id === cid);
-    const p = comm ? lastParsedByCode.get(comm.code) : null;
-    const pv =
-      hasPartnerColumn && p && p.partnerUnitPrice != null && Number.isFinite(p.partnerUnitPrice)
-        ? p.partnerUnitPrice
-        : 0;
-    partnerRows.push({ commodityId: cid, partnerUnitPrice: pv });
-  }
-  if (partnerRows.length) {
-    await putLttpPartnerPriceTableUnscoped({
-      unitId,
-      effectiveDate: ed.toISOString().slice(0, 10),
-      note: null,
-      rows: partnerRows,
-    });
-  }
-  return main;
-}
-
 function mapFoodGroup(row) {
   return {
     id: row.id,
@@ -4006,7 +3669,6 @@ export {
   getIssueSlipUnitIdById,
   getNextIssueSlipSerial,
   getPriceTableById,
-  importPriceTableFromExcel,
   listCommodities,
   listLttpSuppliers,
   getLttpSupplierById,

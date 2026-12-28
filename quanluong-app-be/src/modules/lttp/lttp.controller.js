@@ -4,6 +4,10 @@ import { AppError } from "../../errors/app-error.js";
 import { ERROR_CODES } from "../../errors/error-codes.js";
 import { respondCreated, respondSuccess } from "../../shared/utils/responders.js";
 import {
+  confirmLttpPriceExcelImport,
+  previewLttpPriceExcelImport,
+} from "./lttp-excel-import.service.js";
+import {
   assertIssueSlipWriteAccess,
   buildPriceImportTemplateBuffer,
   createCommodity,
@@ -25,7 +29,6 @@ import {
   getRecipientDefaultUserByUnit,
   getNextIssueSlipSerial,
   getPriceTableById,
-  importPriceTableFromExcel,
   listCommodities,
   listLttpSuppliers,
   listFoodGroupsCatalog,
@@ -362,7 +365,7 @@ async function deletePriceTableController(req, res) {
   });
 }
 
-async function importPriceTableController(req, res) {
+function parseImportBody(req) {
   const parsed = importBodySchema.safeParse({
     unitId: req.body?.unitId,
     effectiveDate: req.body?.effectiveDate,
@@ -383,14 +386,38 @@ async function importPriceTableController(req, res) {
       code: ERROR_CODES.VALIDATION_ERROR,
     });
   }
-  const row = await importPriceTableFromExcel(
+  return parsed.data;
+}
+
+async function previewPriceTableController(req, res) {
+  const body = parseImportBody(req);
+  const data = await previewLttpPriceExcelImport(
     {
-      buffer: req.file.buffer,
-      unitId: parsed.data.unitId,
-      effectiveDate: parsed.data.effectiveDate,
-      note: parsed.data.note,
-      confirmOverwrite: parsed.data.confirmOverwrite,
-      actorUserId: req.user?.id ?? null,
+      file: req.file,
+      unitId: body.unitId,
+      effectiveDate: body.effectiveDate,
+      actor: req.user,
+    },
+    req.unitScope,
+    req.effectiveUnitIds,
+    req.dataScope,
+  );
+  return respondSuccess(res, {
+    message: "Đã đọc file Excel",
+    data,
+  });
+}
+
+async function importPriceTableController(req, res) {
+  const body = parseImportBody(req);
+  const row = await confirmLttpPriceExcelImport(
+    {
+      file: req.file,
+      unitId: body.unitId,
+      effectiveDate: body.effectiveDate,
+      note: body.note,
+      confirmOverwrite: body.confirmOverwrite,
+      actor: req.user,
     },
     req.unitScope,
     req.effectiveUnitIds,
@@ -968,6 +995,7 @@ export {
   getNextIssueSlipSerialController,
   getPriceTableController,
   importPriceTableController,
+  previewPriceTableController,
   listCommoditiesController,
   listPriceBoardController,
   getItemManageController,

@@ -1,5 +1,9 @@
 import express from "express";
 import multer from "multer";
+import { AppError } from "../../errors/app-error.js";
+import { ERROR_CODES } from "../../errors/error-codes.js";
+import { lttpExcelImportAccessMiddleware } from "./lttp-excel-import-access.js";
+import { LTTP_EXCEL_MAX_BYTES } from "./lttp-excel-file-guard.js";
 import { asyncHandler } from "../../shared/utils/async-handler.js";
 import { authMiddleware } from "../../middlewares/auth.middleware.js";
 import { effectiveUnitScopeMiddleware } from "../../middlewares/effective-unit-scope.middleware.js";
@@ -43,6 +47,7 @@ import {
   getPriceTableController,
   getRecipientDefaultUserByUnitController,
   importPriceTableController,
+  previewPriceTableController,
   listCommoditiesController,
   listPriceBoardController,
   getItemManageController,
@@ -147,8 +152,28 @@ import {
 const lttpRouter = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 },
+  limits: { fileSize: LTTP_EXCEL_MAX_BYTES },
 });
+
+function lttpExcelUploadMiddleware(req, res, next) {
+  upload.single("file")(req, res, (err) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      next(
+        new AppError({
+          message: "File Excel tối đa 8MB.",
+          statusCode: 413,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        }),
+      );
+      return;
+    }
+    next(err);
+  });
+}
 
 const routePermissions = Object.fromEntries(
   LTTP_ROUTE_DEFINITIONS.map((d) => [d.key, d.permission.code]),
@@ -691,14 +716,25 @@ lttpRouter.get(
   validateRequest({ query: effectiveQuerySchema }),
   unitDataScopeMiddleware({ dataKind: LTTP_PRICE, asOfQueryKeys: ["date"] }),
   permissionMiddleware([routePermissions.downloadPriceImportTemplate]),
+  lttpExcelImportAccessMiddleware,
   asyncHandler(downloadPriceImportTemplateController),
 );
 
 lttpRouter.post(
+  "/price-tables/import-preview",
+  unitDataScopeMiddleware({ dataKind: LTTP_PRICE }),
+  permissionMiddleware([routePermissions.previewPriceTableImport]),
+  lttpExcelImportAccessMiddleware,
+  lttpExcelUploadMiddleware,
+  asyncHandler(previewPriceTableController),
+);
+
+lttpRouter.post(
   "/price-tables/import",
-  upload.single("file"),
   unitDataScopeMiddleware({ dataKind: LTTP_PRICE }),
   permissionMiddleware([routePermissions.importPriceTable]),
+  lttpExcelImportAccessMiddleware,
+  lttpExcelUploadMiddleware,
   asyncHandler(importPriceTableController),
 );
 

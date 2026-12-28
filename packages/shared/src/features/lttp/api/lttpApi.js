@@ -235,22 +235,42 @@ export function useDeleteLttpPriceTableMutation() {
   });
 }
 
+function buildLttpPriceImportForm({ file, unitId, effectiveDate, note, confirmOverwrite }) {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("unitId", String(unitId));
+  fd.append("effectiveDate", effectiveDate);
+  if (note) {
+    fd.append("note", note);
+  }
+  if (confirmOverwrite) {
+    fd.append("confirmOverwrite", "true");
+  }
+  return fd;
+}
+
+export function usePreviewLttpPriceTableMutation() {
+  return useWrappedMutation({
+    mutationFn: ({ file, unitId, effectiveDate }) =>
+      apiRequest({
+        url: "/lttp/price-tables/import-preview",
+        method: "post",
+        data: buildLttpPriceImportForm({ file, unitId, effectiveDate }),
+        params: { unitId },
+      }),
+  });
+}
+
 export function useImportLttpPriceTableMutation() {
   const qc = useQueryClient();
   return useWrappedMutation({
-    mutationFn: ({ file, unitId, effectiveDate, note, confirmOverwrite }) => {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("unitId", String(unitId));
-      fd.append("effectiveDate", effectiveDate);
-      if (note) {
-        fd.append("note", note);
-      }
-      if (confirmOverwrite) {
-        fd.append("confirmOverwrite", "true");
-      }
-      return apiRequest({ url: "/lttp/price-tables/import", method: "post", data: fd });
-    },
+    mutationFn: ({ file, unitId, effectiveDate, note, confirmOverwrite }) =>
+      apiRequest({
+        url: "/lttp/price-tables/import",
+        method: "post",
+        data: buildLttpPriceImportForm({ file, unitId, effectiveDate, note, confirmOverwrite }),
+        params: { unitId },
+      }),
     onSuccess: () => invalidateLttpData(qc),
   });
 }

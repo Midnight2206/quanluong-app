@@ -290,6 +290,18 @@ const LTTP_ROUTE_DEFINITIONS = [
     },
   },
   {
+    key: "previewPriceTableImport",
+    method: "POST",
+    module: LTTP_MODULE_NAME,
+    path: "/price-tables/import-preview",
+    pathRoute: "/api/lttp/price-tables/import-preview",
+    permission: {
+      code: LTTP_PERMISSIONS.PRICES_WRITE,
+      name: "Preview LTTP price table import",
+      description: "Đọc file Excel bảng giá để xem trước, chưa ghi dữ liệu.",
+    },
+  },
+  {
     key: "importPriceTable",
     method: "POST",
     module: LTTP_MODULE_NAME,
