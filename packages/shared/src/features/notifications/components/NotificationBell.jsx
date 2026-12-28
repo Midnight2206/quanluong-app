@@ -15,6 +15,7 @@ import { connectChatSocket } from "@/features/chat/chatSocketClient";
 import { qk } from "@/app/query/queryKeys";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/utils/cn";
+import { NotificationEmptyState } from "./NotificationEmptyState";
 import { NotificationRow } from "./NotificationRow";
 
 function safeAppHref(href) {
@@ -119,12 +120,15 @@ export function NotificationBell() {
             </button>
           ) : null}
         </div>
-        <div className="max-h-80 space-y-1 overflow-y-auto overscroll-contain">
+        <div
+          data-local-scroll="true"
+          className="max-h-80 space-y-1 overflow-y-auto overscroll-contain"
+        >
           {query.isError ? (
             <p className="px-2 py-3 text-sm text-destructive">Không tải được thông báo.</p>
           ) : null}
           {!query.isLoading && !query.isError && items.length === 0 ? (
-            <p className="px-2 py-3 text-sm text-muted-foreground">Chưa có thông báo.</p>
+            <NotificationEmptyState compact />
           ) : null}
           {items.map((item) => (
             <NotificationRow key={item.id} item={item} compact onOpen={openItem} />
