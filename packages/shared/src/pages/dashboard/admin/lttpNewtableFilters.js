@@ -1,4 +1,14 @@
+import { getDraft, setDraft } from "../../../lib/clientPersist/drafts.js";
+
 export const NEWTABLE_FILTER_DEBOUNCE_MS = 300;
+export const NEWTABLE_FILTER_DRAFT_TYPE = "lttp-newtable-filters";
+
+export const EMPTY_NEWTABLE_FILTERS = Object.freeze({
+  groupId: "",
+  supplierId: "",
+  name: "",
+  code: "",
+});
 
 export function applyNewtableFilterChange(prev, { field, value }) {
   const next = {
@@ -41,6 +51,49 @@ export function matchNewtableRow(row, commodity, filters) {
   const code = String(filters.code || "").trim().toLowerCase();
   if (code && !String(row.code || "").toLowerCase().includes(code)) return false;
   return true;
+}
+
+export function normalizeNewtableFilters(raw) {
+  const name = String(raw?.name ?? "");
+  const code = String(raw?.code ?? "");
+  if (name.trim()) {
+    return { groupId: "", supplierId: "", name, code: "" };
+  }
+  if (code.trim()) {
+    return { groupId: "", supplierId: "", name: "", code };
+  }
+  return {
+    groupId: raw?.groupId != null && raw.groupId !== "" ? String(raw.groupId) : "",
+    supplierId: raw?.supplierId != null && raw.supplierId !== "" ? String(raw.supplierId) : "",
+    name: "",
+    code: "",
+  };
+}
+
+export async function saveNewtableFilters({ userId, unitId, filters }) {
+  try {
+    await setDraft({
+      userId,
+      draftType: NEWTABLE_FILTER_DRAFT_TYPE,
+      unitId,
+      payload: normalizeNewtableFilters(filters),
+    });
+  } catch {
+    /* ponytail: IDB blocked — keep in-memory filters only */
+  }
+}
+
+export async function loadNewtableFilters({ userId, unitId }) {
+  try {
+    const record = await getDraft({
+      userId,
+      draftType: NEWTABLE_FILTER_DRAFT_TYPE,
+      unitId,
+    });
+    return record ? normalizeNewtableFilters(record) : { ...EMPTY_NEWTABLE_FILTERS };
+  } catch {
+    return { ...EMPTY_NEWTABLE_FILTERS };
+  }
 }
 
 /** Display gate only. Backend `canViewLttpPartnerPrice` is the authority. */
