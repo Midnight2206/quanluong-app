@@ -8,6 +8,10 @@ const page = readFileSync(
   "utf8",
 );
 const row = readFileSync(new URL("./components/NotificationRow.jsx", import.meta.url), "utf8");
+const emptyState = readFileSync(
+  new URL("./components/NotificationEmptyState.jsx", import.meta.url),
+  "utf8",
+);
 
 test("bell and page share classified rows", () => {
   assert.match(bell, /NotificationRow/);
@@ -22,4 +26,17 @@ test("unread rows use stronger primary background", () => {
   assert.match(row, /bg-primary\/25/);
   assert.match(row, /text-foreground/);
   assert.doesNotMatch(row, /opacity-70/);
+});
+
+test("empty bell stays clickable and shares empty state", () => {
+  assert.match(bell, /NotificationEmptyState/);
+  assert.match(page, /NotificationEmptyState/);
+  assert.match(bell, /aria-label="Thông báo"/);
+  assert.doesNotMatch(bell, /disabled=/);
+  assert.match(emptyState, /Không có thông báo nào/);
+  assert.match(emptyState, /<svg/);
+  assert.match(emptyState, /aria-hidden="true"/);
+  assert.match(emptyState, /hsl\(var\(--primary\)\)/);
+  assert.doesNotMatch(bell, /Chưa có thông báo/);
+  assert.doesNotMatch(page, /Chưa có thông báo/);
 });

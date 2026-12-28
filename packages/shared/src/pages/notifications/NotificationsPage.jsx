@@ -17,6 +17,7 @@ import { fieldClass } from "@/utils/fieldClass";
 import { notifyError, notifySuccess } from "@/services/notify";
 import { cn } from "@/utils/cn";
 import { filterNotificationsByGroup } from "@/features/notifications/notificationPresentation";
+import { NotificationEmptyState } from "@/features/notifications/components/NotificationEmptyState";
 import { NotificationGroupFilters } from "@/features/notifications/components/NotificationGroupFilters";
 import { NotificationRow } from "@/features/notifications/components/NotificationRow";
 
@@ -162,7 +163,7 @@ export function NotificationsPage() {
       <NotificationGroupFilters items={items} value={groupId} onChange={setGroupId} />
 
       {!query.isLoading && !query.isError && items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Chưa có thông báo.</p>
+        <NotificationEmptyState />
       ) : null}
       {!query.isLoading && !query.isError && items.length > 0 && visibleItems.length === 0 ? (
         <p className="text-sm text-muted-foreground">Không có thông báo trong nhóm này.</p>
