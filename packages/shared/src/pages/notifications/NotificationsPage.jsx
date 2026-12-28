@@ -16,6 +16,9 @@ import { useGetUnitsQuery } from "@/features/units/api/unitsApi";
 import { fieldClass } from "@/utils/fieldClass";
 import { notifyError, notifySuccess } from "@/services/notify";
 import { cn } from "@/utils/cn";
+import { filterNotificationsByGroup } from "@/features/notifications/notificationPresentation";
+import { NotificationGroupFilters } from "@/features/notifications/components/NotificationGroupFilters";
+import { NotificationRow } from "@/features/notifications/components/NotificationRow";
 
 function safeAppHref(href) {
   const value = String(href || "").trim();
@@ -41,7 +44,12 @@ export function NotificationsPage() {
   const [body, setBody] = useState("");
   const [allUnits, setAllUnits] = useState(true);
   const [unitIds, setUnitIds] = useState([]);
+  const [groupId, setGroupId] = useState("all");
   const items = query.data?.items || [];
+  const visibleItems = useMemo(
+    () => filterNotificationsByGroup(items, groupId),
+    [items, groupId],
+  );
   const unreadCount = query.data?.unreadCount || 0;
   const units = useMemo(() => {
     const raw = unitsQuery.data;
@@ -150,27 +158,20 @@ export function NotificationsPage() {
       ) : null}
 
       {query.isError ? <p className="text-sm text-destructive">Không tải được thông báo.</p> : null}
+
+      <NotificationGroupFilters items={items} value={groupId} onChange={setGroupId} />
+
       {!query.isLoading && !query.isError && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Chưa có thông báo.</p>
       ) : null}
+      {!query.isLoading && !query.isError && items.length > 0 && visibleItems.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Không có thông báo trong nhóm này.</p>
+      ) : null}
 
       <ul className="space-y-2">
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <li key={item.id}>
-            <button
-              type="button"
-              className={cn(
-                "flex w-full items-start gap-3 rounded-xl border bg-card p-3 text-left max-lg:min-h-11",
-                item.isRead ? "opacity-70" : "",
-              )}
-              onClick={() => openItem(item)}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{item.title}</span>
-                <span className="block text-sm text-muted-foreground">{item.message}</span>
-              </span>
-              {!item.isRead ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" /> : null}
-            </button>
+            <NotificationRow item={item} onOpen={openItem} />
           </li>
         ))}
       </ul>
