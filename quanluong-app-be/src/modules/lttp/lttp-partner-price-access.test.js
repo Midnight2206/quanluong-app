@@ -26,6 +26,22 @@ test("non-admin and deeper units cannot view partner price", () => {
   assert.equal(canViewLttpPartnerPrice(null), false);
 });
 
+test("admin with null or missing unit depth cannot view partner price", () => {
+  assert.equal(
+    canViewLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: null } }),
+    false,
+  );
+  assert.equal(
+    canViewLttpPartnerPrice({ type: { name: "admin" }, unit: {} }),
+    false,
+  );
+  assert.equal(canViewLttpPartnerPrice({ type: { name: "admin" } }), false);
+  assert.equal(
+    canViewLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: "0" } }),
+    true,
+  );
+});
+
 test("omitPartnerPriceFields strips partnerUnitPrice from nested payloads", () => {
   const cleaned = omitPartnerPriceFields({
     current: { unitPrice: 10, tgsxPrice: 8, partnerUnitPrice: 12 },

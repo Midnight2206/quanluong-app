@@ -74,6 +74,7 @@ test("only level-1 admin and superadmin see partner price", () => {
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "superadmin" } }), true);
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "user" }, unit: { depth: 0 } }), false);
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: 1 } }), false);
+  assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: null } }), false);
 });
 
 test("row match uses group, supplier, name, and code", () => {

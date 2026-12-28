@@ -46,6 +46,7 @@ test("partner price stays limited to level-1 admin and superadmin", () => {
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "superadmin" } }), true);
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: 0 } }), true);
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: 1 } }), false);
+  assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: null } }), false);
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "user" }, unit: { depth: 0 } }), false);
 });
 

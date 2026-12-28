@@ -32,6 +32,7 @@ test("status labels cover upload, parse, done, and error", () => {
 test("Nhập Excel tab is limited to the same level-1 rule as partner price", () => {
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: 0 } }), true);
   assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: 1 } }), false);
+  assert.equal(canSeeLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: null } }), false);
   const panel = readFileSync(new URL("./AdminLttpPanel.jsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("./LttpPriceExcelImport.jsx", import.meta.url), "utf8");
   assert.match(panel, /canSeeLttpPartnerPrice/);
