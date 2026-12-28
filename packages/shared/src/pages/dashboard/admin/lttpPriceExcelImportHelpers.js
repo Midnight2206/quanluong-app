@@ -44,9 +44,37 @@ function formatLttpExcelFileSize(bytes) {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function priceChangeCodeSet(priceChanges) {
+  return new Set((priceChanges || []).map((row) => String(row?.code || "")));
+}
+
+function lttpExcelPreviewRowStatus(row, priceChanges) {
+  if (row?.action === "create") return "Mới";
+  const codes = priceChanges instanceof Set ? priceChanges : priceChangeCodeSet(priceChanges);
+  if (codes.has(String(row?.code || ""))) return "Đổi giá";
+  return "Cũ";
+}
+
+function filterLttpExcelPreviewItems(items, { filter = "all", query = "", priceChanges = [] } = {}) {
+  const codes = priceChangeCodeSet(priceChanges);
+  const needle = String(query || "").trim().toLowerCase();
+  return (items || []).filter((row) => {
+    const status = lttpExcelPreviewRowStatus(row, codes);
+    if (filter === "new" && status !== "Mới") return false;
+    if (filter === "old" && status !== "Cũ") return false;
+    if (filter === "changed" && status !== "Đổi giá") return false;
+    if (!needle) return true;
+    const code = String(row?.code || "").toLowerCase();
+    const name = String(row?.name || "").toLowerCase();
+    return code.includes(needle) || name.includes(needle);
+  });
+}
+
 export {
   LTTP_EXCEL_ACCEPT,
   describeLttpExcelFileChoice,
+  filterLttpExcelPreviewItems,
   formatLttpExcelFileSize,
   lttpExcelImportStatusLabel,
+  lttpExcelPreviewRowStatus,
 };
