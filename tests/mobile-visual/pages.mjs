@@ -11,7 +11,6 @@ const LTTP_SUBS = [
   "food-groups",
   "commodities",
   "suppliers",
-  "newtable",
   "import",
 ];
 
@@ -31,6 +30,7 @@ const webPrivate = [
   "/chungtuquyettoan",
   "/lttp-nhap-xuat",
   "/lttp-nhap-xuat/ordering-lttp",
+  "/lttp-nhap-xuat/cai-dat",
   "/meal-roster",
   "/so-sach-bep-an",
   "/profile",

@@ -8,6 +8,10 @@ const sigSource = readFileSync(
   "utf8",
 );
 const phieuSource = readFileSync(new URL("./LttpPhieuXuatTab.jsx", import.meta.url), "utf8");
+const printSettingsSource = readFileSync(
+  new URL("./LttpIssuePrintSettingsCard.jsx", import.meta.url),
+  "utf8",
+);
 const orderSource = readFileSync(new URL("./LttpOrderingTab.jsx", import.meta.url), "utf8");
 const apiSource = readFileSync(
   new URL("../../features/lttp/api/lttpApi.js", import.meta.url),
@@ -54,6 +58,11 @@ test("phiếu xuất locks writer and recipient signature fields", () => {
     phieuSource,
     /Người viết phiếu \(ký\)[\s\S]*?readOnly[\s\S]*?Người nhận \(ký\)[\s\S]*?readOnly/,
   );
+});
+
+test("print template defaults live on the settings card", () => {
+  assert.match(printSettingsSource, /Lưu cấu hình mẫu in/);
+  assert.match(printSettingsSource, /usePutLttpIssueFormDefaultsMutation/);
 });
 
 test("ordering capture always force-shows table before toBlob", () => {

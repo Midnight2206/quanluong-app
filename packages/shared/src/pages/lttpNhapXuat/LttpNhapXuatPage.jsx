@@ -1,11 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState, useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
 import { useCurrentUser, useHasPermission } from "@/features/auth/model/authSlice";
 import { PERMISSIONS } from "@/features/permissions/constants/permissions";
 import { useGetUnitsQuery } from "@/features/units/api/unitsApi";
@@ -17,16 +14,29 @@ import { LttpPhieuXuatTab } from "./LttpPhieuXuatTab";
 import { LttpLichSuXuatTab } from "./LttpLichSuXuatTab";
 import { LttpOrderingTab } from "./LttpOrderingTab";
 import { LttpSignatureSettingsTab } from "./LttpSignatureSettingsTab";
-
-// Code-split rarely opened dialogs/panels out of the route bundle.
-const LttpNguoiNhanBulkModal = dynamic(() =>
-  import("./LttpNguoiNhanBulkModal").then((m) => m.LttpNguoiNhanBulkModal),
-);
+import { LttpNhapXuatSettingsTab } from "./LttpNhapXuatSettingsTab";
 
 const LTTP_TAB_PERSIST_ID = "lttp-nhap-xuat";
 /** Khớp thư mục `app/.../lttp-nhap-xuat/ordering-lttp/` */
 const LTTP_ORDER_TAB_ID = "ordering-lttp";
 const LTTP_ORDERING_ROUTE_PATH = "/lttp-nhap-xuat/ordering-lttp";
+/** Khớp thư mục `app/.../lttp-nhap-xuat/cai-dat/` */
+const LTTP_SETTINGS_TAB_ID = "cai-dat";
+const LTTP_SETTINGS_ROUTE_PATH = "/lttp-nhap-xuat/cai-dat";
+const LTTP_ROUTE_TAB_PATH = {
+  [LTTP_ORDER_TAB_ID]: LTTP_ORDERING_ROUTE_PATH,
+  [LTTP_SETTINGS_TAB_ID]: LTTP_SETTINGS_ROUTE_PATH,
+};
+
+function forcedTabIdFromPath(pathname) {
+  if (pathname === LTTP_ORDERING_ROUTE_PATH || pathname.endsWith("/ordering-lttp")) {
+    return LTTP_ORDER_TAB_ID;
+  }
+  if (pathname === LTTP_SETTINGS_ROUTE_PATH || pathname.endsWith("/cai-dat")) {
+    return LTTP_SETTINGS_TAB_ID;
+  }
+  return null;
+}
 
 function sortUnitsByPath(units) {
   return toSortedCopy(units || [], (a, b) => (a.path || "").localeCompare(b.path || ""));
@@ -58,8 +68,7 @@ function unitsWithinSubtree(allUnits, rootId) {
 export function LttpNhapXuatPage() {
   const router = useRouter();
   const pathname = usePathname() ?? "";
-  const orderingRouteForced =
-    pathname === LTTP_ORDERING_ROUTE_PATH || pathname.endsWith(`/ordering-lttp`);
+  const forcedRouteTabId = forcedTabIdFromPath(pathname);
   const searchParams = useSearchParams();
   const slipTab = searchParams?.get("tab");
 
@@ -78,19 +87,18 @@ export function LttpNhapXuatPage() {
   const ownUnitId = user?.unit?.id != null ? Number(user.unit.id) : null;
   const effectiveUnitId = ownUnitId;
 
-  const [bulkRecipientOpen, setBulkRecipientOpen] = useState(false);
   const [editingSlip, setEditingSlip] = useState(null);
   const [tabRemountKey, setTabRemountKey] = useState(0);
   const [isToolbarCompact, setIsToolbarCompact] = useState(false);
-  /** Đang rời /ordering-lttp → nhả forcedActiveTabId + dừng sync route ghi đè tab đích. */
-  const [leavingOrderingRoute, setLeavingOrderingRoute] = useState(false);
+  /** Đang rời route tab → nhả forcedActiveTabId + dừng sync route ghi đè tab đích. */
+  const [leavingForcedRoute, setLeavingForcedRoute] = useState(false);
   const toolbarSentinelRef = useRef(null);
 
   useEffect(() => {
-    if (!orderingRouteForced) {
-      setLeavingOrderingRoute(false);
+    if (!forcedRouteTabId) {
+      setLeavingForcedRoute(false);
     }
-  }, [orderingRouteForced]);
+  }, [forcedRouteTabId]);
 
   useEffect(() => {
     const sentinel = toolbarSentinelRef.current;
@@ -113,38 +121,47 @@ export function LttpNhapXuatPage() {
     writePersistedNavTab(LTTP_TAB_PERSIST_ID, "phieu-xuat");
     setEditingSlip(slip);
     setTabRemountKey((k) => k + 1);
-  }, []);
+    if (forcedRouteTabId) {
+      setLeavingForcedRoute(true);
+      router.push("/lttp-nhap-xuat");
+    }
+  }, [forcedRouteTabId, router]);
 
   const handleCancelEditSlip = useCallback(() => {
     writePersistedNavTab(LTTP_TAB_PERSIST_ID, "lich-su");
     setEditingSlip(null);
     setTabRemountKey((k) => k + 1);
-  }, []);
+    if (forcedRouteTabId) {
+      setLeavingForcedRoute(true);
+      router.push("/lttp-nhap-xuat");
+    }
+  }, [forcedRouteTabId, router]);
 
   const handleNhapXuatTabNavigate = useCallback(
     (id) => {
-      if (id === LTTP_ORDER_TAB_ID) {
-        setLeavingOrderingRoute(false);
-        if (!orderingRouteForced) {
-          router.push(LTTP_ORDERING_ROUTE_PATH);
+      const routePath = LTTP_ROUTE_TAB_PATH[id];
+      if (routePath) {
+        setLeavingForcedRoute(false);
+        if (forcedRouteTabId !== id) {
+          router.push(routePath);
         }
         return;
       }
-      // Từ /ordering-lttp → tab khác: ghi tab đích trước, nhả force, rồi mới đổi URL.
-      // Không làm vậy thì forcedActiveTabId + sync route giữ ordering → phải bấm 2 lần.
-      if (orderingRouteForced) {
-        setLeavingOrderingRoute(true);
+      // Từ route tab → tab khác: ghi tab đích trước, nhả force, rồi mới đổi URL.
+      // Không làm vậy thì forcedActiveTabId + sync route giữ tab cũ → phải bấm 2 lần.
+      if (forcedRouteTabId) {
+        setLeavingForcedRoute(true);
         writePersistedNavTab(LTTP_TAB_PERSIST_ID, id);
         router.push("/lttp-nhap-xuat");
       }
     },
-    [router, orderingRouteForced],
+    [router, forcedRouteTabId],
   );
 
   useSyncPersistedNavTabFromRoute(
     LTTP_TAB_PERSIST_ID,
-    ["phieu-xuat", "lich-su", LTTP_ORDER_TAB_ID],
-    orderingRouteForced && !leavingOrderingRoute ? LTTP_ORDER_TAB_ID : undefined,
+    ["phieu-xuat", "lich-su", "chu-ky", LTTP_SETTINGS_TAB_ID, LTTP_ORDER_TAB_ID],
+    forcedRouteTabId && !leavingForcedRoute ? forcedRouteTabId : undefined,
   );
 
   /** Danh sách đơn vị nhận / bulk config: nhánh của đơn vị user (không dùng để chọn kho viết phiếu). */
@@ -219,31 +236,7 @@ export function LttpNhapXuatPage() {
                 {unitLabel ?? `Đơn vị #${effectiveUnitId}`}
               </p>
             </div>
-            {canWrite && !isToolbarCompact ? (
-              <div className="flex w-full sm:col-span-2 lg:col-span-1 lg:w-auto">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-auto min-h-10 w-full gap-2 whitespace-normal px-3 py-2 text-xs leading-tight lg:w-auto xl:whitespace-nowrap"
-                  onClick={() => setBulkRecipientOpen(true)}
-                >
-                  <Users className="size-3.5" />
-                  Cài người nhận theo đơn vị nhận
-                </Button>
-              </div>
-            ) : null}
           </div>
-        </>
-      ) : null}
-
-      {canWrite ? (
-        <>
-          <LttpNguoiNhanBulkModal
-            open={bulkRecipientOpen}
-            onClose={() => setBulkRecipientOpen(false)}
-            units={unitsInOwnSubtree}
-            canWrite={canWrite}
-          />
         </>
       ) : null}
 
@@ -261,12 +254,13 @@ export function LttpNhapXuatPage() {
               persistId={LTTP_TAB_PERSIST_ID}
               defaultTabId="phieu-xuat"
               forcedActiveTabId={
-                orderingRouteForced && !leavingOrderingRoute
-                  ? LTTP_ORDER_TAB_ID
+                forcedRouteTabId && !leavingForcedRoute
+                  ? forcedRouteTabId
                   : slipTab === "lich-su"
                     ? "lich-su"
                     : undefined
               }
+              scrollableTabList
               onTabSelect={handleNhapXuatTabNavigate}
               tabs={[
                 {
@@ -307,6 +301,18 @@ export function LttpNhapXuatPage() {
                       unitId={effectiveUnitId}
                       canWrite={canWrite}
                       canEditApprover={canEditApprover}
+                    />
+                  ),
+                },
+                {
+                  id: LTTP_SETTINGS_TAB_ID,
+                  label: "Cài đặt",
+                  panel: (
+                    <LttpNhapXuatSettingsTab
+                      unitId={effectiveUnitId}
+                      unitLabel={unitLabel}
+                      units={unitsInOwnSubtree}
+                      canWrite={canWrite}
                     />
                   ),
                 },

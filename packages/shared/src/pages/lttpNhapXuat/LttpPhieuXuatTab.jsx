@@ -13,7 +13,6 @@ import {
   Loader2,
   FileText,
   RefreshCw,
-  Settings2,
   Trash2,
   X,
 } from "lucide-react";
@@ -35,7 +34,6 @@ import {
   useConfirmLttpIssueSlipAiUomMutation,
   useCommitLttpIssueSlipAiDraftMutation,
   useLinkLttpIssueSlipAiMemoryMutation,
-  usePutLttpIssueFormDefaultsMutation,
   useResyncLttpIssueSlipPricesMutation,
   useUpdateLttpIssueSlipMutation,
 } from "@/features/lttp/api/lttpApi";
@@ -480,7 +478,6 @@ export function LttpPhieuXuatTab({
   const isLgUp = useMediaQuery("(min-width: 1024px)");
   const useWizardLayout = !isLgUp;
   const [wizardStep, setWizardStep] = useState(0);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [issueDate, setIssueDate] = useState(() => localYmd());
   const [receivedDate, setReceivedDate] = useState(() => localYmd());
   const user = useCurrentUser();
@@ -707,8 +704,6 @@ export function LttpPhieuXuatTab({
       { unitId: selectedUnitId, date: issueDate },
       { skip: !selectedUnitId },
     );
-  const [putFormDefaults, { isLoading: putDefBusy }] =
-    usePutLttpIssueFormDefaultsMutation();
   const { data: recipientUsers = [] } = useGetLttpRecipientUsersQuery(
     recipientUnitId,
     {
@@ -766,20 +761,6 @@ export function LttpPhieuXuatTab({
     }
     return String(n).padStart(4, "0");
   }, [nextSerialPayload?.nextSlipNo]);
-  const storageUnitName = useMemo(
-    () =>
-      units.find((u) => Number(u.id) === Number(selectedUnitId))?.name ??
-      unitLabel ??
-      "—",
-    [units, selectedUnitId, unitLabel],
-  );
-
-  const settingsSummary = useMemo(
-    () =>
-      `Mẫu: ${formMauSo || "—"} · Kho: ${warehouseFrom || "—"} · ĐV in: ${printHeaderLine1 || "—"} / ${printHeaderLine2 || "—"}`,
-    [formMauSo, warehouseFrom, printHeaderLine1, printHeaderLine2],
-  );
-
   useEffect(() => {
     if (selectedUnitId == null) {
       return;
@@ -928,19 +909,6 @@ export function LttpPhieuXuatTab({
     recipientUnitId,
     recipientUserId,
   ]);
-
-  useEffect(() => {
-    if (!settingsOpen) {
-      return undefined;
-    }
-    function onKey(e) {
-      if (e.key === "Escape") {
-        setSettingsOpen(false);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen]);
 
   const [createSlip, { isLoading: createBusy }] =
     useCreateLttpIssueSlipMutation();
@@ -1804,233 +1772,7 @@ export function LttpPhieuXuatTab({
           ) : null}
         </p>
 
-        <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-card p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0 space-y-1">
-            <p className="text-[10px] font-medium uppercase text-muted-foreground">
-              Cài đặt mẫu in
-            </p>
-            <p className="text-[11px] leading-relaxed text-foreground">
-              {settingsSummary}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            className="h-8 w-full shrink-0 gap-1.5 text-xs sm:w-auto"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Settings2 className="size-3.5" />
-            Mở cài đặt
-          </Button>
-        </div>
       </div>
-
-      {settingsOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-          role="presentation"
-        >
-          <button
-            type="button"
-            className="absolute inset-0 bg-background/80 backdrop-blur-[1px]"
-            aria-label="Đóng"
-            onClick={() => setSettingsOpen(false)}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="lttp-px-settings-title"
-            className="relative flex max-h-dvh w-full max-w-3xl flex-col overflow-hidden rounded-t-xl border border-border bg-card shadow-lg sm:max-h-[42rem] sm:rounded-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border bg-card px-4 pb-3 pt-4 sm:px-5">
-              <div className="min-w-0 space-y-0.5">
-                <p
-                  id="lttp-px-settings-title"
-                  className="text-[10px] font-semibold uppercase tracking-wide text-primary"
-                >
-                  Cài đặt phiếu xuất
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 shrink-0 text-xs"
-                onClick={() => setSettingsOpen(false)}
-              >
-                Đóng
-              </Button>
-            </div>
-
-            <div
-              data-local-scroll="true"
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5"
-            >
-              <p className="text-[10px] font-medium uppercase text-muted-foreground">
-                Nội dung in PDF (mẫu Excel)
-              </p>
-              <p className="text-[10px] leading-relaxed text-muted-foreground">
-                PDF qua document-service category{" "}
-                <span className="font-mono text-foreground">lttp-phieu-xuat</span>
-                . Layout/font/lề chỉnh trên file mẫu Excel đã upload.{" "}
-                <span className="font-mono text-foreground">FIELD_print_line_1/2</span> cùng nguồn{" "}
-                <span className="font-mono text-foreground">NL_FIELD_don_vi_cap_tren</span> /{" "}
-                <span className="font-mono text-foreground">NL_FIELD_don_vi</span> (hồ sơ cá nhân).
-              </p>
-              <div className="space-y-2">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="text-[10px] text-muted-foreground">
-                    Dòng 1 (= đơn vị cấp trên trên hồ sơ)
-                    <input
-                      className={cn(inputClass, "mt-0.5")}
-                      value={printHeaderLine1}
-                      onChange={(e) => setPrintHeaderLine1(e.target.value)}
-                      placeholder={profileDonViCapTren || "VD: TRUNG ĐOÀN …"}
-                      disabled={!canWrite}
-                    />
-                  </label>
-                  <label className="text-[10px] text-muted-foreground">
-                    Dòng 2 (= đơn vị trên hồ sơ)
-                    <input
-                      className={cn(inputClass, "mt-0.5")}
-                      value={printHeaderLine2}
-                      onChange={(e) => setPrintHeaderLine2(e.target.value)}
-                      placeholder={profileDonVi || "VD: QUÂN NHU"}
-                      disabled={!canWrite}
-                    />
-                  </label>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="text-[10px] text-muted-foreground">
-                    Mẫu số (góc phải)
-                    <input
-                      className={cn(inputClass, "mt-0.5")}
-                      value={formMauSo}
-                      onChange={(e) => setFormMauSo(e.target.value)}
-                      disabled={!canWrite}
-                    />
-                  </label>
-                  <label className="text-[10px] text-muted-foreground">
-                    Nhận tại kho
-                    <input
-                      className={cn(inputClass, "mt-0.5")}
-                      value={warehouseFrom}
-                      onChange={(e) => setWarehouseFrom(e.target.value)}
-                      disabled={!canWrite}
-                    />
-                  </label>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="text-[10px] text-muted-foreground">
-                    Người viết phiếu (ký)
-                    <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[9px] uppercase tracking-wide">
-                      Chỉ xem
-                    </span>
-                    <input
-                      className={cn(
-                        inputClass,
-                        "mt-0.5 cursor-not-allowed bg-muted/40 text-muted-foreground",
-                      )}
-                      value={signerWriter}
-                      readOnly
-                      disabled
-                      title="Luôn lấy từ user đang đăng nhập"
-                    />
-                    <span className="mt-0.5 block text-[9px] text-muted-foreground">
-                      Cố định theo tài khoản đang làm việc.
-                    </span>
-                  </label>
-                  <label className="text-[10px] text-muted-foreground">
-                    Người nhận (ký)
-                    <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[9px] uppercase tracking-wide">
-                      Chỉ xem
-                    </span>
-                    <input
-                      className={cn(
-                        inputClass,
-                        "mt-0.5 cursor-not-allowed bg-muted/40 text-muted-foreground",
-                      )}
-                      value={signerRecipient}
-                      readOnly
-                      disabled
-                      title="Luôn lấy từ người nhận đã chọn"
-                    />
-                    <span className="mt-0.5 block text-[9px] text-muted-foreground">
-                      Cố định theo người nhận trên phiếu / cài đặt đơn vị nhận.
-                    </span>
-                  </label>
-                  <label className="text-[10px] text-muted-foreground">
-                    Thủ kho (ký)
-                    <input
-                      className={cn(inputClass, "mt-0.5")}
-                      value={signerStorekeeper}
-                      onChange={(e) => setSignerStorekeeper(e.target.value)}
-                      disabled={!canWrite}
-                    />
-                  </label>
-                  <label className="text-[10px] text-muted-foreground">
-                    Người duyệt (ký)
-                    <input
-                      className={cn(inputClass, "mt-0.5")}
-                      value={signerApprover}
-                      onChange={(e) => setSignerApprover(e.target.value)}
-                      disabled={!canWrite}
-                    />
-                  </label>
-                </div>
-                <p className="text-[9px] leading-relaxed text-muted-foreground">
-                  <span className="font-medium text-foreground">Dữ liệu giá &amp; mặt hàng</span> tự theo{" "}
-                  <span className="font-medium text-foreground">đơn vị cấp</span> (hiện: {storageUnitName}).
-                </p>
-                <p className="text-[9px] leading-relaxed text-muted-foreground">
-                  <span className="font-medium text-foreground">Quyển số</span>{" "}
-                  <span className="font-mono text-foreground">{bookMmyyDisplay}</span> theo «Ngày phiếu»;{" "}
-                  <span className="font-medium text-foreground">Số phiếu</span> kế tiếp:{" "}
-                  <span className="font-mono text-foreground">{nextSlipNoDisplay}</span> (khi bấm Lưu phiếu).
-                </p>
-                <div className="col-span-full flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    className="h-8 text-xs"
-                    disabled={!canWrite || !selectedUnitId || putDefBusy}
-                    onClick={async () => {
-                      if (!selectedUnitId) {
-                        return;
-                      }
-                      try {
-                        await putFormDefaults({
-                          unitId: selectedUnitId,
-                          printLine1: printHeaderLine1,
-                          printLine2: printHeaderLine2,
-                          formMauSo,
-                          warehouseFrom,
-                          signerApprover,
-                        });
-                        notifySuccess("Đã lưu cấu hình mẫu in theo đơn vị.");
-                        setSettingsOpen(false);
-                      } catch (err) {
-                        notifyError(
-                          err?.data?.message ||
-                            err?.message ||
-                            "Lưu mẫu in không thành công.",
-                        );
-                      }
-                    }}
-                  >
-                    {putDefBusy ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : null}
-                    Lưu cấu hình mẫu in
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       <form
         id={formId}
@@ -2141,6 +1883,64 @@ export function LttpPhieuXuatTab({
             disabled={!canWrite}
           />
         </label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="text-[10px] text-muted-foreground">
+            Người viết phiếu (ký)
+            <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[9px] uppercase tracking-wide">
+              Chỉ xem
+            </span>
+            <input
+              className={cn(
+                inputClass,
+                "mt-0.5 cursor-not-allowed bg-muted/40 text-muted-foreground",
+              )}
+              value={signerWriter}
+              readOnly
+              disabled
+              title="Luôn lấy từ user đang đăng nhập"
+            />
+            <span className="mt-0.5 block text-[9px] text-muted-foreground">
+              Cố định theo tài khoản đang làm việc.
+            </span>
+          </label>
+          <label className="text-[10px] text-muted-foreground">
+            Người nhận (ký)
+            <span className="ml-1 rounded bg-muted px-1 py-0.5 text-[9px] uppercase tracking-wide">
+              Chỉ xem
+            </span>
+            <input
+              className={cn(
+                inputClass,
+                "mt-0.5 cursor-not-allowed bg-muted/40 text-muted-foreground",
+              )}
+              value={signerRecipient}
+              readOnly
+              disabled
+              title="Luôn lấy từ người nhận đã chọn"
+            />
+            <span className="mt-0.5 block text-[9px] text-muted-foreground">
+              Cố định theo người nhận trên phiếu / cài đặt đơn vị nhận.
+            </span>
+          </label>
+          <label className="text-[10px] text-muted-foreground">
+            Thủ kho (ký)
+            <input
+              className={cn(inputClass, "mt-0.5")}
+              value={signerStorekeeper}
+              onChange={(e) => setSignerStorekeeper(e.target.value)}
+              disabled={!canWrite}
+            />
+          </label>
+          <label className="text-[10px] text-muted-foreground">
+            Người duyệt (ký)
+            <input
+              className={cn(inputClass, "mt-0.5")}
+              value={signerApprover}
+              onChange={(e) => setSignerApprover(e.target.value)}
+              disabled={!canWrite}
+            />
+          </label>
+        </div>
         {useWizardLayout ? (
           <div className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
             <p>

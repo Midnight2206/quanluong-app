@@ -20,7 +20,8 @@ test("numeric commodity id is not treated as a static LTTP tab", () => {
   assert.equal(isLttpCommodityIdParam("newtable"), false);
   assert.equal(isLttpCommodityIdParam("commodities"), false);
   assert.equal(isLttpCommodityIdParam("items"), false);
-  assert.equal(DASHBOARD_LTTP_SUB_PATHS.includes("newtable"), true);
+  assert.equal(DASHBOARD_LTTP_SUB_PATHS.includes("commodities"), true);
+  assert.equal(DASHBOARD_LTTP_SUB_PATHS.includes("newtable"), false);
   assert.equal(DASHBOARD_LTTP_SUB_PATHS.includes("42"), false);
   for (const removed of LTTP_REMOVED_SUB_PATHS) {
     assert.equal(DASHBOARD_LTTP_SUB_PATHS.includes(removed), false);
@@ -35,7 +36,8 @@ test("legacy items notification URL redirects to /dashboard/lttp/:id", () => {
   assert.equal(resolveLttpDashboardRedirect({ sub: "items" }), "/dashboard/lttp/commodities");
   assert.equal(resolveLttpDashboardRedirect({ sub: "tables" }), "/dashboard/lttp/commodities");
   assert.equal(resolveLttpDashboardRedirect({ sub: "effective" }), "/dashboard/lttp/commodities");
-  assert.equal(resolveLttpDashboardRedirect({ sub: "newtable" }), null);
+  assert.equal(resolveLttpDashboardRedirect({ sub: "newtable" }), "/dashboard/lttp/commodities");
+  assert.equal(resolveLttpDashboardRedirect({ sub: "commodities" }), null);
   assert.equal(lttpCommodityHref(9), "/dashboard/lttp/9");
   assert.equal(getLttpItemPageMeta("9").title.includes("9"), true);
 });
@@ -54,9 +56,15 @@ test("LTTP nav drops the three removed tabs and item names link to detail", () =
   assert.doesNotMatch(panel, /label: "Quản lý mặt hàng"/);
   assert.doesNotMatch(panel, /label: "Lịch sử bảng giá"/);
   assert.doesNotMatch(panel, /label: "Giá theo ngày"/);
+  assert.doesNotMatch(panel, /label: "Cập nhật bảng giá"/);
+  assert.doesNotMatch(panel, /id: "newtable"/);
+  assert.doesNotMatch(panel, /LttpWarehouseBuyerCard/);
+  assert.doesNotMatch(panel, /LttpAiAutoAcceptCard/);
   assert.match(panel, /LttpCommodityNameLink|LttpNewtableView/);
-  assert.match(panel, /id: "newtable"/);
   assert.match(panel, /id: "commodities"/);
+  assert.match(panel, /sub === "commodities"/);
+  assert.match(panel, /LttpNewtableView/);
+  assert.match(panel, /sub === "commodities" && canPRead/);
   assert.match(tabs, /isLttpCommodityIdParam/);
   assert.match(tabs, /resolveLttpDashboardRedirect/);
   assert.match(detail, /canSeeLttpPartnerPrice/);

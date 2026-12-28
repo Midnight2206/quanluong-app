@@ -45,7 +45,7 @@ export const ROUTE_ACCESS_RULES = {
   },
   "dashboard-lttp-commodities": {
     description: "LTTP — mặt hàng",
-    requiredPermissions: [PERMISSIONS.LTTP_COMMODITIES_READ],
+    requiredPermissions: [PERMISSIONS.LTTP_COMMODITIES_READ, PERMISSIONS.LTTP_PRICES_READ],
   },
   "dashboard-lttp-suppliers": {
     description: "LTTP — đối tác cung cấp",

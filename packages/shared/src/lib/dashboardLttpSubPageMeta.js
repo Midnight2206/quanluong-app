@@ -8,7 +8,7 @@ export const DASHBOARD_LTTP_SUB_PAGE_META = {
   },
   commodities: {
     title: "LTTP — Mặt hàng",
-    description: "Danh mục mặt hàng LTTP, mã, đơn vị tính và đối tác mặc định theo đơn vị.",
+    description: "Bảng giá LTTP theo ngày, mã, đơn vị tính, nhóm, đối tác mặc định và tỷ lệ quy đổi.",
   },
   items: {
     title: "LTTP — Quản lý mặt hàng",
@@ -27,8 +27,8 @@ export const DASHBOARD_LTTP_SUB_PAGE_META = {
     description: "Tra đơn giá hiệu lực tại một ngày theo bảng giá LTTP.",
   },
   newtable: {
-    title: "LTTP — Cập nhật bảng giá",
-    description: "Xem giá LTTP hiệu lực theo ngày.",
+    title: "LTTP — Mặt hàng",
+    description: "Bảng giá LTTP theo ngày, mã, đơn vị tính, nhóm, đối tác mặc định và tỷ lệ quy đổi.",
   },
   import: {
     title: "LTTP — Nhập Excel bảng giá",

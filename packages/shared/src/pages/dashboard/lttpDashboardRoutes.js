@@ -3,7 +3,6 @@ export const DASHBOARD_LTTP_SUB_PATHS = [
   "food-groups",
   "commodities",
   "suppliers",
-  "newtable",
   "import",
 ];
 
@@ -11,12 +10,11 @@ export const LTTP_SUB_ORDER = [
   "food-groups",
   "commodities",
   "suppliers",
-  "newtable",
   "import",
 ];
 
 /** Tab đã gỡ khỏi điều hướng — URL cũ không được để 404. */
-export const LTTP_REMOVED_SUB_PATHS = ["items", "tables", "effective"];
+export const LTTP_REMOVED_SUB_PATHS = ["items", "tables", "effective", "newtable"];
 
 export function isLttpCommodityIdParam(value) {
   return /^\d+$/.test(String(value ?? "").trim());
@@ -42,7 +40,7 @@ export function resolveLttpDashboardRedirect({ sub, commodityId } = {}) {
     }
     return "/dashboard/lttp/commodities";
   }
-  if (key === "tables" || key === "effective") {
+  if (key === "tables" || key === "effective" || key === "newtable") {
     return "/dashboard/lttp/commodities";
   }
   return null;

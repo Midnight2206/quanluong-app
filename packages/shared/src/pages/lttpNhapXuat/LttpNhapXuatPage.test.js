@@ -29,6 +29,15 @@ test("issuing unit is pinned to the logged-in user unit — no kho picker", () =
   assert.match(source, /Đơn vị cấp phát/);
 });
 
+test("Nhập xuất has a Cài đặt tab on its own route and drops old setting entry points", () => {
+  assert.match(source, /LTTP_SETTINGS_TAB_ID = "cai-dat"/);
+  assert.match(source, /label: "Cài đặt"/);
+  assert.match(source, /\/lttp-nhap-xuat\/cai-dat/);
+  assert.match(source, /LttpNhapXuatSettingsTab/);
+  assert.doesNotMatch(source, /Cài người nhận theo đơn vị nhận/);
+  assert.doesNotMatch(source, /LttpNguoiNhanBulkModal/);
+});
+
 test("sticky markers override positional utility classes", () => {
   assert.match(
     globalCss,
