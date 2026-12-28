@@ -191,6 +191,7 @@ model User {
   notificationsReceived Notification[] @relation("NotificationRecipient")
   notificationsActed    Notification[] @relation("NotificationActor")
   priceHistoryChanges   LttpCommodityPriceHistory[] @relation("PriceHistoryChangedBy")
+  userUnitTerms         UserUnitTerm[]
 
   @@index([typeId])
   @@index([unitId])
@@ -678,6 +679,7 @@ model Unit {
   lttpIssueFormDefaultRecip   LttpUnitIssueFormDefaults[]  @relation("LttpIssueFormDefaultRecipUnit")
   lttpIssueSlipSignatureSettings LttpIssueSlipSignatureSettings? @relation("LttpIssueSlipSignatureSettingsUnit")
   lttpRecipientDefaultUser   LttpRecipientUnitDefaultUser? @relation("LttpRecipientDefaultRecipientUnit")
+  userUnitTerms              UserUnitTerm[]
   unitEntityForksSource  UnitEntityFork[] @relation("UnitEntityForkSource")
   unitEntityForksTarget  UnitEntityFork[] @relation("UnitEntityForkTarget")
   dataPolicyPeriods      UnitDataPolicyPeriod[]
@@ -1233,6 +1235,21 @@ model LttpUnitIssueFormDefaults {
   defaultRecipientUnit   Unit? @relation("LttpIssueFormDefaultRecipUnit", fields: [defaultRecipientUnitId], references: [id], onDelete: SetNull)
   defaultRecipientUser   User? @relation("LttpIssueFormDefaultRecipientUser", fields: [defaultRecipientUserId], references: [id], onDelete: SetNull)
   defaultBuyerUser       User? @relation("LttpIssueFormDefaultBuyerUser", fields: [defaultBuyerUserId], references: [id], onDelete: SetNull)
+}
+
+/// Đơn vị của user, hiệu lực từ ngày 01 của tháng (`effectiveDate`). Cùng user + cùng tháng thì upsert.
+model UserUnitTerm {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  unitId        Int
+  effectiveDate DateTime @db.Date
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit          Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, effectiveDate])
+  @@index([unitId, effectiveDate])
 }
 
 /// Người mua của một kho, hiệu lực từ `effectiveDate`. Phiếu có issueDate >= mốc lấy buyer của mốc mới nhất còn hiệu lực.

@@ -67,6 +67,8 @@ function formatQtyCell(value) {
 }
 
 function resolveRecipientName(slip) {
+  const nvqlName = String(slip?.recipientNameFromNvql ?? "").trim();
+  if (nvqlName) return nvqlName;
   const dbDisplay = String(slip?.recipientDisplayName ?? "").trim();
   if (dbDisplay) return dbDisplay;
   const user = slip?.recipientUser;

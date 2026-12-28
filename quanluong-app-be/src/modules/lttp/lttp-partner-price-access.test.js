@@ -23,6 +23,10 @@ test("non-admin and deeper units cannot view partner price", () => {
     canViewLttpPartnerPrice({ type: { name: "admin" }, unit: { depth: 1 } }),
     false,
   );
+  assert.equal(
+    canViewLttpPartnerPrice({ type: { name: "nvql" }, unit: { depth: 1 } }),
+    false,
+  );
   assert.equal(canViewLttpPartnerPrice(null), false);
 });
 

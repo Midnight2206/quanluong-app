@@ -76,6 +76,10 @@ import {
 } from "./lttp-issue-slip-ai.service.js";
 import { buildIssueSlipDocumentPdfBuffer } from "./lttp-issue-slip-document.service.js";
 import { mergePdfBuffers } from "./lttp-pdf-merge.js";
+import {
+  canViewLttpPartnerPrice,
+  omitPartnerPriceFields,
+} from "./lttp-partner-price-access.js";
 
 const importBodySchema = z.object({
   unitId: z.coerce.number().int().positive(),
@@ -298,9 +302,10 @@ async function effectivePricesController(req, res) {
     req.effectiveUnitIds,
     req.dataScope,
   );
+  const visible = canViewLttpPartnerPrice(req.user) ? data : omitPartnerPriceFields(data);
   return respondSuccess(res, {
     message: "Đã tải giá hiệu lực",
-    data,
+    data: visible,
   });
 }
 
@@ -324,9 +329,10 @@ async function getPriceTableController(req, res) {
     req.effectiveUnitIds,
     req.dataScope,
   );
+  const visible = canViewLttpPartnerPrice(req.user) ? row : omitPartnerPriceFields(row);
   return respondSuccess(res, {
     message: "Đã tải bảng giá",
-    data: row,
+    data: visible,
   });
 }
 
@@ -453,6 +459,7 @@ async function listIssueSlipsController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   return respondSuccess(res, {
     message: "Đã tải danh sách phiếu xuất",
@@ -480,9 +487,10 @@ async function resolveIssueSlipLineController(req, res) {
     req.effectiveUnitIds,
     req.dataScope,
   );
+  const visible = canViewLttpPartnerPrice(req.user) ? data : omitPartnerPriceFields(data);
   return respondSuccess(res, {
     message: "Đã tra mã mặt hàng & giá",
-    data,
+    data: visible,
   });
 }
 
@@ -492,6 +500,7 @@ async function getIssueSlipController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   return respondSuccess(res, {
     message: "Đã tải phiếu xuất",
@@ -505,6 +514,7 @@ async function exportIssueSlipPdfController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   const { buffer, fileName } = await buildIssueSlipDocumentPdfBuffer(row, {
     exportingUserProfile: req.user?.profile ?? null,
@@ -529,7 +539,7 @@ async function exportIssueSlipsPdfMergedController(req, res) {
   const exportingUserProfile = req.user?.profile ?? null;
   const exportingUserId = req.user?.id ?? null;
   for (const id of ids) {
-    const row = await getIssueSlipById(id, req.unitScope, req.effectiveUnitIds, req.dataScope);
+    const row = await getIssueSlipById(id, req.unitScope, req.effectiveUnitIds, req.dataScope, req.user);
     const { buffer } = await buildIssueSlipDocumentPdfBuffer(row, {
       exportingUserProfile,
       exportingUserId,
@@ -879,7 +889,7 @@ async function putRecipientDefaultUserController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
   );
-  return respondSuccess(res, { message: "Đã lưu người nhận mặc định theo đơn vị nhận", data });
+  return respondSuccess(res, { message: "Đã lưu địa chỉ đơn vị nhận", data });
 }
 
 async function listBuyerDefaultsInScopeController(req, res) {

@@ -4,8 +4,9 @@
  * Superadmin giữ quyền loại tài khoản; middleware và UI vẫn mở toàn bộ.
  */
 function grantedPermissionRecords(user, typePerms, jobPerms) {
+  const typeName = user?.type?.name;
   const lockedToJobTitle =
-    user?.type?.name !== "superadmin" && user?.jobTitleId != null;
+    typeName !== "superadmin" && typeName !== "nvql" && user?.jobTitleId != null;
   return lockedToJobTitle ? jobPerms || [] : typePerms || [];
 }
 

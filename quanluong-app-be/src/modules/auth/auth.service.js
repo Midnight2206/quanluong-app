@@ -7,6 +7,8 @@ import { AppError } from "../../errors/app-error.js";
 import { ERROR_CODES } from "../../errors/error-codes.js";
 import { mapAuthPayload } from "./auth.mapper.js";
 import { DEFAULT_ADMIN_PERMISSION_CODES } from "../../shared/constants/default-admin-permissions.js";
+import { DEFAULT_NVQL_PERMISSION_CODES } from "../../shared/constants/default-nvql-permissions.js";
+import { syncUserUnitIdToCurrentMonth } from "../../shared/users/user-unit-term.service.js";
 import {
   ensureSampleUnitHierarchy,
   rebuildAllUnitPaths,
@@ -80,6 +82,7 @@ const SYSTEM_TYPE_NAMES = {
   ADMIN: "admin",
   USER: "user",
   LTTP_SUPPLIER: "lttp_supplier",
+  NVQL: "nvql",
 };
 
 const DEFAULT_REGISTRATION_UNIT_NAME = "Đơn vị mặc định";
@@ -210,6 +213,7 @@ function destroySession(req) {
 }
 
 async function getUserById(userId) {
+  await syncUserUnitIdToCurrentMonth(userId);
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: AUTH_USER_INCLUDE,
@@ -818,7 +822,7 @@ async function syncPermissionsFromRoutes(routeDefinitions = []) {
 }
 
 async function ensureSystemTypes() {
-  const [superadminType, adminType, userType, lttpSupplierType] = await Promise.all([
+  const [superadminType, adminType, userType, lttpSupplierType, nvqlType] = await Promise.all([
     prisma.type.upsert({
       where: {
         name: SYSTEM_TYPE_NAMES.SUPERADMIN,
@@ -873,9 +877,21 @@ async function ensureSystemTypes() {
         description: "Nhà cung cấp LTTP, chỉ xem đặt hàng của các nhà cung cấp được gắn.",
       },
     }),
+    prisma.type.upsert({
+      where: { name: SYSTEM_TYPE_NAMES.NVQL },
+      update: {
+        isSystem: true,
+        description: "Nhân viên quân lương đơn vị cấp 2.",
+      },
+      create: {
+        name: SYSTEM_TYPE_NAMES.NVQL,
+        isSystem: true,
+        description: "Nhân viên quân lương đơn vị cấp 2.",
+      },
+    }),
   ]);
 
-  return { superadminType, adminType, userType, lttpSupplierType };
+  return { superadminType, adminType, userType, lttpSupplierType, nvqlType };
 }
 
 async function ensureDefaultRegistrationUnit() {
@@ -981,7 +997,7 @@ async function ensureUnitLevelMetadata() {
 }
 
 async function bootstrapAuthSystem(routeDefinitions = []) {
-  const { superadminType, adminType } = await ensureSystemTypes();
+  const { superadminType, adminType, nvqlType } = await ensureSystemTypes();
   await ensureDefaultRegistrationUnit();
   await ensureSampleUnitHierarchy();
   await rebuildAllUnitPaths();
@@ -1007,6 +1023,13 @@ async function bootstrapAuthSystem(routeDefinitions = []) {
     typeId: adminType.id,
     permissionCodes: DEFAULT_ADMIN_PERMISSION_CODES,
   });
+
+  if (nvqlType?.id) {
+    await assignPermissionsToType({
+      typeId: nvqlType.id,
+      permissionCodes: DEFAULT_NVQL_PERMISSION_CODES,
+    });
+  }
 
   await ensureUnitLevelPermissionCapsSeed();
   await copyLedgerPermissionsFromAccess();

@@ -30,6 +30,7 @@ async function getUserDetailController(req, res) {
 async function createUserController(req, res) {
   const user = await createUser(req.validatedBody, req.unitScope, req.effectiveUnitIds, {
     typeName: req.user?.type?.name ?? null,
+    unitDepth: req.user?.unit?.depth ?? null,
   });
 
   return respondCreated(res, {
@@ -41,6 +42,9 @@ async function createUserController(req, res) {
 async function patchUserController(req, res) {
   const user = await patchUser(req.validatedParams.id, req.validatedBody, req.unitScope, {
     actorId: req.user?.id ?? null,
+    actorTypeName: req.user?.type?.name ?? null,
+    actorUnitDepth: req.user?.unit?.depth ?? null,
+    actorUnitId: req.user?.unitId ?? null,
     effectiveUnitIds: req.effectiveUnitIds,
   });
 

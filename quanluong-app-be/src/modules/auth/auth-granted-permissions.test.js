@@ -27,6 +27,18 @@ test("admin without a job title keeps type permissions", () => {
   ]);
 });
 
+test("nvql keeps type permissions even with a job title", () => {
+  const granted = grantedPermissionRecords(
+    { type: { name: "nvql" }, jobTitleId: 4 },
+    [read, write],
+    [read],
+  );
+  assert.deepEqual(granted.map((p) => p.code), [
+    "lttp.issue-slips.read",
+    "lttp.issue-slips.write",
+  ]);
+});
+
 test("superadmin keeps type permissions even with a job title", () => {
   const granted = grantedPermissionRecords(
     { type: { name: "superadmin" }, jobTitleId: 4 },

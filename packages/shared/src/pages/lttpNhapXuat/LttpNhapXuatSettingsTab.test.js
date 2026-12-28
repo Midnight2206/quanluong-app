@@ -10,10 +10,11 @@ const panel = readFileSync(
   "utf8",
 );
 
-test("Cài đặt tab hosts buyer, AI, recipient, and print settings", () => {
+test("Cài đặt tab hosts buyer, AI, recipient address, and print settings", () => {
   assert.match(settings, /LttpWarehouseBuyerCard/);
   assert.match(settings, /LttpAiAutoAcceptCard/);
-  assert.match(settings, /LttpNguoiNhanSettingsPanel/);
+  assert.match(settings, /LttpRecipientAddressPanel/);
+  assert.doesNotMatch(settings, /LttpNguoiNhanSettingsPanel/);
   assert.match(settings, /LttpIssuePrintSettingsCard/);
   assert.match(settings, /LTTP_ISSUE_SLIPS_WRITE|canWrite/);
 });

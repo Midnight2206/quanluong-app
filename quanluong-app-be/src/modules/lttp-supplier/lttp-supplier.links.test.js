@@ -120,4 +120,6 @@ test("system type name is lttp_supplier and boot upserts it", () => {
   const src = readFileSync(new URL("../auth/auth.service.js", import.meta.url), "utf8");
   assert.match(src, /LTTP_SUPPLIER:\s*"lttp_supplier"/);
   assert.match(src, /name: SYSTEM_TYPE_NAMES\.LTTP_SUPPLIER/);
+  assert.match(src, /NVQL:\s*"nvql"/);
+  assert.match(src, /name: SYSTEM_TYPE_NAMES\.NVQL/);
 });

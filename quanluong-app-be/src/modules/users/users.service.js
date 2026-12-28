@@ -17,6 +17,23 @@ import {
   softDeleteActorError,
   superadminTypeAssignError,
 } from "./user-type-assign.js";
+import {
+  currentYearMonth,
+  parseYearMonth,
+} from "../../shared/users/user-unit-term.js";
+import {
+  ensureOriginUserUnitTerm,
+  syncUserUnitIdToCurrentMonth,
+  syncUsersUnitIdToCurrentMonth,
+  upsertUserUnitTerm,
+} from "../../shared/users/user-unit-term.service.js";
+import { NVQL_TYPE_NAME } from "../../shared/users/nvql-recipient.service.js";
+import {
+  assertNvqlOnLevel2,
+  demoteNvqlToUser,
+  findConflictingNvql,
+  nvqlConflictError,
+} from "./nvql-assign.js";
 
 const USER_INCLUDE = {
   type: true,
@@ -24,10 +41,32 @@ const USER_INCLUDE = {
   assignedUnit: true,
   profile: true,
   jobTitle: true,
+  userUnitTerms: {
+    orderBy: { effectiveDate: "asc" },
+    include: { unit: { select: { id: true, name: true, depth: true } } },
+  },
 };
 
 const ADMIN_TYPE_NAME = "admin";
 const SUPERADMIN_TYPE_NAME = "superadmin";
+const USER_TYPE_NAME = "user";
+
+function assertMayAssignNvql(typeName, actor, scope) {
+  if (typeName !== NVQL_TYPE_NAME) {
+    return;
+  }
+  if (scope?.mode === UNIT_SCOPE_MODES.ALL || actor?.typeName === SUPERADMIN_TYPE_NAME) {
+    return;
+  }
+  if (actor?.typeName === ADMIN_TYPE_NAME && Number(actor?.unitDepth) === 0) {
+    return;
+  }
+  throw new AppError({
+    message: "Chỉ admin đơn vị cấp 1 hoặc superadmin được gán NVQL.",
+    statusCode: 403,
+    code: ERROR_CODES.FORBIDDEN,
+  });
+}
 
 function assertSuperadminMayAssignSupplier(typeName, scope) {
   if (typeName !== LTTP_SUPPLIER_TYPE_NAME) {
@@ -266,6 +305,14 @@ async function ensureUniqueUserFields({ username, email, excludeUserId }) {
 }
 
 async function listUsers(scope, effectiveUnitIds) {
+  const ids = await prisma.user.findMany({
+    where: {
+      deletedAt: null,
+      ...entityUnitIdWhere(scope, effectiveUnitIds),
+    },
+    select: { id: true },
+  });
+  await syncUsersUnitIdToCurrentMonth(ids.map((user) => user.id));
   return prisma.user.findMany({
     where: {
       deletedAt: null,
@@ -279,6 +326,7 @@ async function listUsers(scope, effectiveUnitIds) {
 }
 
 async function getUserById(userId, scope, effectiveUnitIds) {
+  await syncUserUnitIdToCurrentMonth(userId);
   const user = await prisma.user.findFirst({
     where: {
       id: userId,
@@ -311,6 +359,7 @@ async function createUser(payload, scope, effectiveUnitIds, actor = {}) {
   );
   assertSuperadminMayAssignSupplier(relations.type?.name, scope);
   assertSuperadminMayAssignSuperadminType(relations.type?.name, scope);
+  assertMayAssignNvql(relations.type?.name, actor, scope);
   await ensureUniqueUserFields({
     username: payload.username,
     email: payload.email,
@@ -360,8 +409,32 @@ async function createUser(payload, scope, effectiveUnitIds, actor = {}) {
   if (cleared.jobTitleId && resolvedUnitId) {
     await assertJobTitleAssignableToUser(cleared.jobTitleId, resolvedUnitId);
   }
+  if (relations.type?.name === NVQL_TYPE_NAME) {
+    const unit = resolvedUnitId
+      ? await prisma.unit.findUnique({ where: { id: resolvedUnitId }, select: { id: true, depth: true } })
+      : null;
+    await assertNvqlOnLevel2(NVQL_TYPE_NAME, unit);
+    const conflict = await findConflictingNvql({
+      unitId: resolvedUnitId,
+      yearMonth: currentYearMonth(),
+      excludeUserId: null,
+    });
+    if (conflict) {
+      throw nvqlConflictError(conflict);
+    }
+  }
 
   const created = await prisma.$transaction(async (tx) => {
+    if (relations.type?.name === NVQL_TYPE_NAME) {
+      const conflict = await findConflictingNvql({
+        unitId: resolvedUnitId,
+        yearMonth: currentYearMonth(),
+        excludeUserId: null,
+      }, tx);
+      if (conflict) {
+        throw nvqlConflictError(conflict);
+      }
+    }
     const createdUser = await tx.user.create({
       data: {
         username: payload.username,
@@ -395,7 +468,10 @@ async function createUser(payload, scope, effectiveUnitIds, actor = {}) {
     );
     return createdUser;
   });
-  return created;
+  if (created.unitId) {
+    await ensureOriginUserUnitTerm(created);
+  }
+  return prisma.user.findUnique({ where: { id: created.id }, include: USER_INCLUDE });
 }
 
 async function patchUser(userId, payload, scope, options = {}) {
@@ -452,6 +528,10 @@ async function patchUser(userId, payload, scope, options = {}) {
   const nextTypeName = nextType?.name ?? null;
   assertSuperadminMayAssignSupplier(nextTypeName, scope);
   assertSuperadminMayAssignSuperadminType(nextTypeName, scope);
+  assertMayAssignNvql(nextTypeName, {
+    typeName: options.actorTypeName,
+    unitDepth: options.actorUnitDepth,
+  }, scope);
 
   if (
     nextTypeName !== LTTP_SUPPLIER_TYPE_NAME &&
@@ -494,11 +574,54 @@ async function patchUser(userId, payload, scope, options = {}) {
     : existingUser?.unitId;
   await assertAdminOnlyOnLevel1(nextTypeId, nextUnitId);
 
+  const unitChanging =
+    Object.hasOwn(payload, "unitId") &&
+    Number(payload.unitId || 0) !== Number(existingUser?.unitId || 0);
+  const transferMonth = parseYearMonth(payload.unitEffectiveMonth);
+  if (unitChanging) {
+    if (!transferMonth) {
+      throw new AppError({
+        message: "Chuyển đơn vị cần mốc tháng YYYY-MM (hiệu lực từ ngày 01).",
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+    }
+    const dest = nextUnitId
+      ? await prisma.unit.findUnique({ where: { id: nextUnitId }, select: { id: true, depth: true } })
+      : null;
+    if (!dest || Number(dest.depth) !== 1) {
+      throw new AppError({
+        message: "Chỉ chuyển sang đơn vị cấp 2.",
+        statusCode: 400,
+        code: ERROR_CODES.VALIDATION_ERROR,
+      });
+    }
+  }
+
+  const nvqlMonth = transferMonth || currentYearMonth();
+  const nvqlUnitId = unitChanging ? nextUnitId : existingUser?.unitId;
+  if (nextTypeName === NVQL_TYPE_NAME) {
+    const unit = nvqlUnitId
+      ? await prisma.unit.findUnique({ where: { id: nvqlUnitId }, select: { id: true, depth: true } })
+      : null;
+    await assertNvqlOnLevel2(NVQL_TYPE_NAME, unit);
+    const conflict = await findConflictingNvql({
+      unitId: nvqlUnitId,
+      yearMonth: nvqlMonth,
+      excludeUserId: userId,
+    });
+    if (conflict && payload.confirmReplaceNvql !== true) {
+      throw nvqlConflictError(conflict);
+    }
+  }
+
+  const applyUnitNow = !unitChanging || (transferMonth && transferMonth <= currentYearMonth());
+
   const data = blankUnitFieldsForSupplier(nextTypeName, {
     ...(payload.username ? { username: payload.username } : {}),
     ...(payload.email ? { email: payload.email } : {}),
     ...(payload.typeId ? { typeId: payload.typeId } : {}),
-    ...(Object.hasOwn(payload, "unitId") ? { unitId: payload.unitId || null } : {}),
+    ...(Object.hasOwn(payload, "unitId") && applyUnitNow ? { unitId: payload.unitId || null } : {}),
     ...(Object.hasOwn(payload, "assignedUnitId")
       ? { assignedUnitId: payload.assignedUnitId || null }
       : {}),
@@ -521,6 +644,34 @@ async function patchUser(userId, payload, scope, options = {}) {
   });
 
   const updated = await prisma.$transaction(async (tx) => {
+    if (nextTypeName === NVQL_TYPE_NAME) {
+      const conflict = await findConflictingNvql({
+        unitId: nvqlUnitId,
+        yearMonth: nvqlMonth,
+        excludeUserId: userId,
+      }, tx);
+      if (conflict && payload.confirmReplaceNvql !== true) {
+        throw nvqlConflictError(conflict);
+      }
+      if (conflict && payload.confirmReplaceNvql === true) {
+        const userType = await tx.type.findUnique({ where: { name: USER_TYPE_NAME }, select: { id: true } });
+        if (!userType) {
+          throw new AppError({
+            message: "Thiếu loại tài khoản user.",
+            statusCode: 500,
+            code: ERROR_CODES.INTERNAL_SERVER_ERROR,
+          });
+        }
+        await demoteNvqlToUser(conflict.id, userType.id, tx);
+      }
+    }
+    if (unitChanging && nextUnitId) {
+      await ensureOriginUserUnitTerm(existingUser, tx);
+      await upsertUserUnitTerm(
+        { userId, unitId: nextUnitId, yearMonth: transferMonth },
+        tx,
+      );
+    }
     const updatedUser = await tx.user.update({
       where: {
         id: userId,
@@ -541,7 +692,8 @@ async function patchUser(userId, payload, scope, options = {}) {
     );
     return updatedUser;
   });
-  return updated;
+  await syncUserUnitIdToCurrentMonth(userId);
+  return prisma.user.findUnique({ where: { id: userId }, include: USER_INCLUDE });
 }
 
 async function replaceUser(userId, payload, scope, effectiveUnitIds) {
