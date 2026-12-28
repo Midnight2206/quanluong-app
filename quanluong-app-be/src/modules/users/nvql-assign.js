@@ -2,6 +2,27 @@ import { AppError } from "../../errors/app-error.js";
 import { ERROR_CODES } from "../../errors/error-codes.js";
 import { findNvqlForUnitAtMonth, displayName } from "../../shared/users/nvql-recipient.service.js";
 import { NVQL_TYPE_NAME } from "../../shared/users/nvql-recipient.service.js";
+import { isLevel1UnitDepth } from "../lttp/lttp-partner-price-access.js";
+
+const ADMIN_TYPE_NAME = "admin";
+const SUPERADMIN_TYPE_NAME = "superadmin";
+
+function assertMayAssignNvql(typeName, actor, scope) {
+  if (typeName !== NVQL_TYPE_NAME) {
+    return;
+  }
+  if (scope?.mode === "all" || actor?.typeName === SUPERADMIN_TYPE_NAME) {
+    return;
+  }
+  if (actor?.typeName === ADMIN_TYPE_NAME && isLevel1UnitDepth(actor?.unitDepth)) {
+    return;
+  }
+  throw new AppError({
+    message: "Chỉ admin đơn vị cấp 1 hoặc superadmin được gán NVQL.",
+    statusCode: 403,
+    code: ERROR_CODES.FORBIDDEN,
+  });
+}
 
 async function assertNvqlOnLevel2(typeName, unit) {
   if (typeName !== NVQL_TYPE_NAME) {
@@ -44,6 +65,7 @@ async function demoteNvqlToUser(userId, userTypeId, db) {
 }
 
 export {
+  assertMayAssignNvql,
   assertNvqlOnLevel2,
   findConflictingNvql,
   nvqlConflictError,

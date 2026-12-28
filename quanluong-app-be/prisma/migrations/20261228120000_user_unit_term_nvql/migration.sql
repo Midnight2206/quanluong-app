@@ -19,12 +19,13 @@ ALTER TABLE `UserUnitTerm`
   ADD CONSTRAINT `UserUnitTerm_unitId_fkey`
     FOREIGN KEY (`unitId`) REFERENCES `Unit`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Mốc gốc: ngày 01 tháng tạo tài khoản, cho mọi user đang có unitId.
+-- Mốc gốc cố định 2000-01-01 cho mọi user đang có unitId.
+-- Phiếu cũ trước tháng tạo tài khoản vẫn tra được đơn vị/NVQL.
 INSERT INTO `UserUnitTerm` (`userId`, `unitId`, `effectiveDate`, `createdAt`, `updatedAt`)
 SELECT
   u.`id`,
   u.`unitId`,
-  STR_TO_DATE(DATE_FORMAT(u.`createdAt`, '%Y-%m-01'), '%Y-%m-%d'),
+  '2000-01-01',
   CURRENT_TIMESTAMP(3),
   CURRENT_TIMESTAMP(3)
 FROM `User` u
@@ -32,7 +33,7 @@ WHERE u.`unitId` IS NOT NULL
   AND NOT EXISTS (
     SELECT 1 FROM `UserUnitTerm` t
     WHERE t.`userId` = u.`id`
-      AND t.`effectiveDate` = STR_TO_DATE(DATE_FORMAT(u.`createdAt`, '%Y-%m-01'), '%Y-%m-%d')
+      AND t.`effectiveDate` = '2000-01-01'
   );
 
 INSERT INTO `Type` (`name`, `description`, `isSystem`, `createdAt`, `updatedAt`)

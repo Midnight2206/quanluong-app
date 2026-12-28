@@ -2,7 +2,7 @@ import { prisma as defaultPrisma } from "../../infra/database/prisma/prisma.clie
 import {
   currentYearMonth,
   firstOfMonthDate,
-  originYearMonthFromCreatedAt,
+  originYearMonth,
   resolveUnitIdAtDate,
 } from "./user-unit-term.js";
 
@@ -45,7 +45,7 @@ async function ensureOriginUserUnitTerm(user, db) {
   if (!user?.id || user.unitId == null) {
     return null;
   }
-  const yearMonth = originYearMonthFromCreatedAt(user.createdAt);
+  const yearMonth = originYearMonth();
   const existing = await dbOf(db).userUnitTerm.findFirst({
     where: { userId: Number(user.id) },
     select: { id: true },

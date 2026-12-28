@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  ORIGIN_EFFECTIVE_DATE,
   firstOfMonthDate,
+  originYearMonth,
   parseYearMonth,
   resolveUnitIdAtDate,
 } from "./user-unit-term.js";
@@ -27,3 +29,13 @@ test("month milestone starts on day 01 — before that date keeps previous unit"
 test("firstOfMonthDate is always day 01 UTC", () => {
   assert.equal(firstOfMonthDate("2026-04").toISOString().slice(0, 10), "2026-04-01");
 });
+
+test("origin term is fixed 2000-01-01 so slips before account creation still resolve", () => {
+  assert.equal(ORIGIN_EFFECTIVE_DATE, "2000-01-01");
+  assert.equal(originYearMonth(), "2000-01");
+  const terms = [{ unitId: 10, effectiveDate: ORIGIN_EFFECTIVE_DATE }];
+  assert.equal(resolveUnitIdAtDate(terms, "1999-12-31"), null);
+  assert.equal(resolveUnitIdAtDate(terms, "2000-01-01"), 10);
+  assert.equal(resolveUnitIdAtDate(terms, "2024-06-15"), 10);
+});
+

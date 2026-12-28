@@ -80,8 +80,12 @@ function resolveUnitIdAtDate(terms, asOf) {
   return Number.isInteger(unitId) && unitId > 0 ? unitId : null;
 }
 
-function originYearMonthFromCreatedAt(createdAt) {
-  return yearMonthFromDate(createdAt) || currentYearMonth();
+/** Mốc gốc cố định — phiếu trước tháng tạo tài khoản vẫn tra được đơn vị. */
+const ORIGIN_EFFECTIVE_DATE = "2000-01-01";
+const ORIGIN_YEAR_MONTH = "2000-01";
+
+function originYearMonth() {
+  return ORIGIN_YEAR_MONTH;
 }
 
 export {
@@ -93,5 +97,7 @@ export {
   yearMonthFromDate,
   ymdFromDate,
   resolveUnitIdAtDate,
-  originYearMonthFromCreatedAt,
+  ORIGIN_EFFECTIVE_DATE,
+  ORIGIN_YEAR_MONTH,
+  originYearMonth,
 };

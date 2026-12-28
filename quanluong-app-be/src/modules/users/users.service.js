@@ -29,6 +29,7 @@ import {
 } from "../../shared/users/user-unit-term.service.js";
 import { NVQL_TYPE_NAME } from "../../shared/users/nvql-recipient.service.js";
 import {
+  assertMayAssignNvql,
   assertNvqlOnLevel2,
   demoteNvqlToUser,
   findConflictingNvql,
@@ -48,25 +49,7 @@ const USER_INCLUDE = {
 };
 
 const ADMIN_TYPE_NAME = "admin";
-const SUPERADMIN_TYPE_NAME = "superadmin";
 const USER_TYPE_NAME = "user";
-
-function assertMayAssignNvql(typeName, actor, scope) {
-  if (typeName !== NVQL_TYPE_NAME) {
-    return;
-  }
-  if (scope?.mode === UNIT_SCOPE_MODES.ALL || actor?.typeName === SUPERADMIN_TYPE_NAME) {
-    return;
-  }
-  if (actor?.typeName === ADMIN_TYPE_NAME && Number(actor?.unitDepth) === 0) {
-    return;
-  }
-  throw new AppError({
-    message: "Chỉ admin đơn vị cấp 1 hoặc superadmin được gán NVQL.",
-    statusCode: 403,
-    code: ERROR_CODES.FORBIDDEN,
-  });
-}
 
 function assertSuperadminMayAssignSupplier(typeName, scope) {
   if (typeName !== LTTP_SUPPLIER_TYPE_NAME) {
