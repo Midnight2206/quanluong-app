@@ -18,7 +18,7 @@ function canHoverOpen() {
   return typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches;
 }
 
-export function DashboardLttpTabMenu({ items, isActive, tabClassName }) {
+export function DashboardLttpTabMenu({ items = [], isActive, tabClassName }) {
   const pathname = usePathname();
   const menuId = useId();
   const triggerRef = useRef(null);
@@ -78,7 +78,7 @@ export function DashboardLttpTabMenu({ items, isActive, tabClassName }) {
       window.removeEventListener("scroll", onWin, true);
       window.removeEventListener("resize", onWin);
     };
-  }, [open, updatePosition, label]);
+  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open) {

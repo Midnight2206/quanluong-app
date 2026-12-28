@@ -114,6 +114,7 @@ test("Dashboard LTTP inner strip and unit helper text are removed", () => {
   assert.doesNotMatch(panel, /Mục bảng giá LTTP/);
   assert.doesNotMatch(panel, /ScrollableHorizontalStrip/);
   assert.match(layout, /DashboardLttpTabMenu/);
+  assert.match(panel, /listVisibleLttpDashboardSubtabs/);
   const menu = readFileSync(join(here, "DashboardLttpTabMenu.jsx"), "utf8");
   assert.match(menu, /createPortal/);
   assert.match(menu, /position|fixed/);

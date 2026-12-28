@@ -34,6 +34,7 @@ import {
 } from "@/features/lttp/api/lttpApi";
 import { useGetUnitsQuery } from "@/features/units/api/unitsApi";
 import { resolveDefaultLttpStorageUnitId, LTTP_STORAGE_UNIT_NAME } from "@/pages/lttpNhapXuat/lttpStorageUnitDefault";
+import { listVisibleLttpDashboardSubtabs } from "@/pages/dashboard/lttpDashboardSubtabs";
 import { StickyResponsiveTable } from "@/components/common/StickyHorizontalTable";
 import { useConfirm } from "@/contexts/ConfirmProvider";
 import { useTargetUnitScope } from "@/contexts/TargetUnitScopeContext";
@@ -762,13 +763,15 @@ export function AdminLttpPanel({
 
   const subTabs = useMemo(
     () =>
-      [
-        { id: "food-groups", label: "Nhóm LTTP", show: canManageLttpGroups },
-        { id: "commodities", label: "Mặt hàng", show: (canCRead || (canPRead && canPWrite)) && !groupsOnly },
-        { id: "suppliers", label: "Đối tác cung cấp", show: canCRead && !groupsOnly },
-        { id: "import", label: "Nhập Excel", show: canImportExcel },
-      ].filter((x) => x.show),
-    [canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly, canImportExcel],
+      listVisibleLttpDashboardSubtabs({
+        user,
+        canManageLttpGroups,
+        canCRead,
+        canPRead,
+        canPWrite,
+        groupsOnly,
+      }),
+    [user, canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly],
   );
 
   const showingItem = itemCommodityId != null && Number(itemCommodityId) > 0;
