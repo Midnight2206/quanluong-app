@@ -41,3 +41,21 @@ test("Nhập Excel tab is limited to the same level-1 rule as partner price", ()
   assert.match(ui, /Xác nhận lưu/);
   assert.doesNotMatch(ui, /accept="\.xlsx,\.xls"/);
 });
+
+test("price-change dialog close form is not nested in the import form", () => {
+  const ui = readFileSync(new URL("./LttpPriceExcelImport.jsx", import.meta.url), "utf8");
+  const tagRe = /<\/?form\b[^>]*>/gis;
+  let depth = 0;
+  const nested = [];
+  for (const match of ui.matchAll(tagRe)) {
+    if (match[0].startsWith("</")) {
+      depth -= 1;
+    } else {
+      if (depth > 0) nested.push(match[0]);
+      depth += 1;
+    }
+  }
+  assert.equal(depth, 0);
+  assert.deepEqual(nested, []);
+  assert.match(ui, /<form method="dialog"/);
+});

@@ -205,159 +205,161 @@ export function LttpPriceExcelImport({ selectedUnitId }) {
     status === "done" && preview && preview.validCount > 0 && preview.problemCount === 0 && !saving;
 
   return (
-    <form
-      data-local-commit-form="true"
-      className="max-w-3xl space-y-3 text-xs"
-      aria-labelledby="lttp-excel-import-title"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onConfirmSave();
-      }}
-    >
-      <p id="lttp-excel-import-title" className="sr-only">
-        Nhập Excel bảng giá
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-[10rem] flex-1 space-y-0.5" htmlFor={dateInputId}>
-          Ngày áp dụng
+    <>
+      <form
+        data-local-commit-form="true"
+        className="max-w-3xl space-y-3 text-xs"
+        aria-labelledby="lttp-excel-import-title"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onConfirmSave();
+        }}
+      >
+        <p id="lttp-excel-import-title" className="sr-only">
+          Nhập Excel bảng giá
+        </p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-[10rem] flex-1 space-y-0.5" htmlFor={dateInputId}>
+            Ngày áp dụng
+            <input
+              id={dateInputId}
+              name="effectiveDate"
+              type="date"
+              required
+              className={fieldClass}
+              value={impDate}
+              onChange={(e) => onDateChange(e.target.value)}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-9 gap-1.5 text-xs max-lg:min-h-11"
+            disabled={tplLoading || !selectedUnitId || !impDate}
+            onClick={() => downloadImportTemplate()}
+          >
+            {tplLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
+            Tải mẫu Excel
+          </Button>
+        </div>
+        <label className="block space-y-0.5" htmlFor={noteInputId}>
+          Ghi chú
           <input
-            id={dateInputId}
-            name="effectiveDate"
-            type="date"
-            required
+            id={noteInputId}
+            name="note"
             className={fieldClass}
-            value={impDate}
-            onChange={(e) => onDateChange(e.target.value)}
+            maxLength={500}
+            value={impNote}
+            onChange={(e) => setImpNote(e.target.value)}
           />
         </label>
-        <Button
-          type="button"
-          variant="secondary"
-          className="h-9 gap-1.5 text-xs max-lg:min-h-11"
-          disabled={tplLoading || !selectedUnitId || !impDate}
-          onClick={() => downloadImportTemplate()}
-        >
-          {tplLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
-          Tải mẫu Excel
-        </Button>
-      </div>
-      <label className="block space-y-0.5" htmlFor={noteInputId}>
-        Ghi chú
-        <input
-          id={noteInputId}
-          name="note"
-          className={fieldClass}
-          maxLength={500}
-          value={impNote}
-          onChange={(e) => setImpNote(e.target.value)}
-        />
-      </label>
-      <div className="space-y-1">
-        <label className="block space-y-0.5" htmlFor={fileInputId}>
-          File .xlsx
-          <input
-            id={fileInputId}
-            name="file"
-            type="file"
-            accept={LTTP_EXCEL_ACCEPT}
-            className="mt-1 block w-full text-[11px] max-lg:min-h-11 max-lg:text-base"
-            onChange={onFileChange}
-          />
-        </label>
-        {impFile ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 px-2 py-1.5">
-            <span className="font-medium">{impFile.name}</span>
-            <span className="text-muted-foreground">{formatLttpExcelFileSize(impFile.size)}</span>
-            <Button type="button" variant="ghost" className="h-8 text-xs max-lg:min-h-11" onClick={clearFile}>
-              Chọn file khác
-            </Button>
-            <Button type="button" variant="ghost" className="h-8 text-xs max-lg:min-h-11" onClick={clearFile}>
-              Gỡ file
-            </Button>
-          </div>
-        ) : null}
-        {status ? (
-          <p role="status" aria-live="polite" className="text-xs">
-            {lttpExcelImportStatusLabel(status)}
-          </p>
-        ) : null}
-        {fileError ? (
-          <p role="alert" className="text-xs text-destructive">
-            {fileError}
-          </p>
-        ) : null}
-      </div>
-
-      {preview ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span>Đọc {preview.readCount}</span>
-            <span>Cũ {preview.existingCount}</span>
-            <span>Mới {preview.newCount}</span>
-            {preview.priceChanges?.length ? (
-              <button
-                type="button"
-                className="text-primary underline"
-                aria-haspopup="dialog"
-                onClick={() => dialogRef.current?.showModal()}
-              >
-                {preview.priceChanges.length} đổi giá
-              </button>
-            ) : (
-              <span>0 đổi giá</span>
-            )}
-          </div>
-          {preview.problems?.length ? (
-            <ul className="list-disc space-y-0.5 pl-4 text-destructive">
-              {preview.problems.map((row) => (
-                <li key={`${row.rowNumber}-${row.code}-${row.message}`}>
-                  Dòng {row.rowNumber}
-                  {row.code ? ` · ${row.code}` : ""}: {row.message}
-                </li>
-              ))}
-            </ul>
+        <div className="space-y-1">
+          <label className="block space-y-0.5" htmlFor={fileInputId}>
+            File .xlsx
+            <input
+              id={fileInputId}
+              name="file"
+              type="file"
+              accept={LTTP_EXCEL_ACCEPT}
+              className="mt-1 block w-full text-[11px] max-lg:min-h-11 max-lg:text-base"
+              onChange={onFileChange}
+            />
+          </label>
+          {impFile ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 px-2 py-1.5">
+              <span className="font-medium">{impFile.name}</span>
+              <span className="text-muted-foreground">{formatLttpExcelFileSize(impFile.size)}</span>
+              <Button type="button" variant="ghost" className="h-8 text-xs max-lg:min-h-11" onClick={clearFile}>
+                Chọn file khác
+              </Button>
+              <Button type="button" variant="ghost" className="h-8 text-xs max-lg:min-h-11" onClick={clearFile}>
+                Gỡ file
+              </Button>
+            </div>
           ) : null}
-          {preview.items?.length ? (
-            <StickyResponsiveTable ariaLabel="Xem trước nhập Excel" stickyLevel={2}>
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-[10px] uppercase text-muted-foreground">
-                    <th className="px-2 py-1">Mã</th>
-                    <th className="px-2 py-1">Tên</th>
-                    <th className="px-2 py-1">ĐVT</th>
-                    <th className="px-2 py-1 text-right">Giá TT</th>
-                    <th className="px-2 py-1 text-right">TGSX</th>
-                    <th className="px-2 py-1 text-right">Đối tác</th>
-                    <th className="px-2 py-1">Loại</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.items.map((row) => (
-                    <tr key={`${row.rowNumber}-${row.code}`} className="border-t border-border/50">
-                      <td className="px-2 py-1 font-mono">{row.code}</td>
-                      <td className="px-2 py-1">{row.name}</td>
-                      <td className="px-2 py-1">{row.measureUnit}</td>
-                      <td className="px-2 py-1 text-right">{row.unitPrice != null ? formatVnd(row.unitPrice) : "—"}</td>
-                      <td className="px-2 py-1 text-right">{row.tgsxPrice != null ? formatVnd(row.tgsxPrice) : "—"}</td>
-                      <td className="px-2 py-1 text-right">
-                        {row.partnerUnitPrice != null ? formatVnd(row.partnerUnitPrice) : "—"}
-                      </td>
-                      <td className="px-2 py-1">{row.action === "create" ? "Mới" : "Cũ"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </StickyResponsiveTable>
+          {status ? (
+            <p role="status" aria-live="polite" className="text-xs">
+              {lttpExcelImportStatusLabel(status)}
+            </p>
+          ) : null}
+          {fileError ? (
+            <p role="alert" className="text-xs text-destructive">
+              {fileError}
+            </p>
           ) : null}
         </div>
-      ) : null}
 
-      {canConfirm ? (
-        <Button type="submit" className="gap-1.5 text-xs max-lg:min-h-11" disabled={saving}>
-          {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Upload className="size-3.5" aria-hidden />}
-          Xác nhận lưu
-        </Button>
-      ) : null}
+        {preview ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span>Đọc {preview.readCount}</span>
+              <span>Cũ {preview.existingCount}</span>
+              <span>Mới {preview.newCount}</span>
+              {preview.priceChanges?.length ? (
+                <button
+                  type="button"
+                  className="text-primary underline"
+                  aria-haspopup="dialog"
+                  onClick={() => dialogRef.current?.showModal()}
+                >
+                  {preview.priceChanges.length} đổi giá
+                </button>
+              ) : (
+                <span>0 đổi giá</span>
+              )}
+            </div>
+            {preview.problems?.length ? (
+              <ul className="list-disc space-y-0.5 pl-4 text-destructive">
+                {preview.problems.map((row) => (
+                  <li key={`${row.rowNumber}-${row.code}-${row.message}`}>
+                    Dòng {row.rowNumber}
+                    {row.code ? ` · ${row.code}` : ""}: {row.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {preview.items?.length ? (
+              <StickyResponsiveTable ariaLabel="Xem trước nhập Excel" stickyLevel={2}>
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-[10px] uppercase text-muted-foreground">
+                      <th className="px-2 py-1">Mã</th>
+                      <th className="px-2 py-1">Tên</th>
+                      <th className="px-2 py-1">ĐVT</th>
+                      <th className="px-2 py-1 text-right">Giá TT</th>
+                      <th className="px-2 py-1 text-right">TGSX</th>
+                      <th className="px-2 py-1 text-right">Đối tác</th>
+                      <th className="px-2 py-1">Loại</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.items.map((row) => (
+                      <tr key={`${row.rowNumber}-${row.code}`} className="border-t border-border/50">
+                        <td className="px-2 py-1 font-mono">{row.code}</td>
+                        <td className="px-2 py-1">{row.name}</td>
+                        <td className="px-2 py-1">{row.measureUnit}</td>
+                        <td className="px-2 py-1 text-right">{row.unitPrice != null ? formatVnd(row.unitPrice) : "—"}</td>
+                        <td className="px-2 py-1 text-right">{row.tgsxPrice != null ? formatVnd(row.tgsxPrice) : "—"}</td>
+                        <td className="px-2 py-1 text-right">
+                          {row.partnerUnitPrice != null ? formatVnd(row.partnerUnitPrice) : "—"}
+                        </td>
+                        <td className="px-2 py-1">{row.action === "create" ? "Mới" : "Cũ"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </StickyResponsiveTable>
+            ) : null}
+          </div>
+        ) : null}
+
+        {canConfirm ? (
+          <Button type="submit" className="gap-1.5 text-xs max-lg:min-h-11" disabled={saving}>
+            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Upload className="size-3.5" aria-hidden />}
+            Xác nhận lưu
+          </Button>
+        ) : null}
+      </form>
 
       <dialog
         ref={dialogRef}
@@ -400,6 +402,6 @@ export function LttpPriceExcelImport({ selectedUnitId }) {
           </Button>
         </form>
       </dialog>
-    </form>
+    </>
   );
 }
