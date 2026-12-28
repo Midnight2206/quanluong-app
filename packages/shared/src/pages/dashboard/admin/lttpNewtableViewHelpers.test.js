@@ -5,7 +5,7 @@ import {
   buildNewtableViewRows,
   defaultNewtableViewDate,
   newtableViewPriceColumns,
-} from "./lttpNewtableView.js";
+} from "./lttpNewtableViewHelpers.js";
 
 test("default view date is the local calendar day, not UTC", () => {
   const localMorning = new Date(2026, 11, 28, 0, 30, 0);

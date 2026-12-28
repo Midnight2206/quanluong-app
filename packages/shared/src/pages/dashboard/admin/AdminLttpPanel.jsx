@@ -57,7 +57,7 @@ import {
   applyNewtableFilterChange,
   normalizeNewtableFilters,
 } from "./lttpNewtableFilters";
-import { defaultNewtableViewDate } from "./lttpNewtableView";
+import { defaultNewtableViewDate } from "./lttpNewtableViewHelpers";
 import { LttpAiAutoAcceptCard } from "./LttpAiAutoAcceptCard";
 import { LttpWarehouseBuyerCard } from "./LttpWarehouseBuyerCard";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
