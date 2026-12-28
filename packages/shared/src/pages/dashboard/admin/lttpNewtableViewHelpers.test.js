@@ -35,7 +35,9 @@ test("view rows join commodity identity with effective prices and keep partner o
       measureUnit: "kg",
       isActive: true,
       groupId: 2,
-      defaultLttpSupplier: { id: 8 },
+      group: { id: 2, code: "BOT", name: "Bột đường" },
+      conversionRate: 1.2,
+      defaultLttpSupplier: { id: 8, name: "NCC A" },
     },
     {
       id: 2,
@@ -66,6 +68,9 @@ test("view rows join commodity identity with effective prices and keep partner o
     code: "GAO01",
     name: "Gạo tẻ",
     measureUnit: "kg",
+    groupName: "Bột đường",
+    defaultSupplierName: "NCC A",
+    conversionRate: 1.2,
     unitPrice: 18000,
     tgsxPrice: 17000,
     partnerUnitPrice: 17500,
@@ -80,6 +85,66 @@ test("view rows join commodity identity with effective prices and keep partner o
   assert.equal(hidden[0].partnerUnitPrice, undefined);
   assert.equal(hidden[0].unitPrice, 18000);
   assert.equal(hidden[0].tgsxPrice, 17000);
+});
+
+test("view rows expose group, default supplier, and conversion rate for display", () => {
+  const fromList = buildNewtableViewRows({
+    commodities: [
+      {
+        id: 1,
+        code: "GAO01",
+        name: "Gạo tẻ",
+        measureUnit: "kg",
+        isActive: true,
+        group: { id: 2, name: "Gạo" },
+        conversionRate: 0,
+        defaultLttpSupplier: { id: 8, name: "NCC A" },
+      },
+      {
+        id: 4,
+        code: "KHAC",
+        name: "Khác",
+        measureUnit: "kg",
+        isActive: true,
+        group: null,
+        conversionRate: null,
+        defaultLttpSupplier: null,
+      },
+    ],
+    items: [],
+    filters: { groupId: "", supplierId: "", name: "", code: "" },
+    canPartner: false,
+  });
+  assert.equal(fromList[0].groupName, "Gạo");
+  assert.equal(fromList[0].defaultSupplierName, "NCC A");
+  assert.equal(fromList[0].conversionRate, 0);
+  assert.equal(fromList[1].groupName, "");
+  assert.equal(fromList[1].defaultSupplierName, "");
+  assert.equal(fromList[1].conversionRate, null);
+
+  const fromItems = buildNewtableViewRows({
+    commodities: [],
+    items: [
+      {
+        commodity: {
+          id: 9,
+          code: "MUOI",
+          name: "Muối",
+          measureUnit: "kg",
+          group: { id: 3, name: "Gia vị" },
+          conversionRate: 1.5,
+          defaultLttpSupplier: { id: 2, name: "NCC B" },
+        },
+        unitPrice: 3000,
+        tgsxPrice: 2800,
+      },
+    ],
+    filters: { groupId: "", supplierId: "", name: "", code: "" },
+    canPartner: false,
+  });
+  assert.equal(fromItems[0].groupName, "Gia vị");
+  assert.equal(fromItems[0].defaultSupplierName, "NCC B");
+  assert.equal(fromItems[0].conversionRate, 1.5);
 });
 
 test("empty filters still list active commodities; name filter narrows the table", () => {
@@ -138,6 +203,21 @@ test("newtable page is view-only: one date, no save grid, date opts out of yello
   assert.match(view, /canSeeLttpPartnerPrice|canPartner/);
   assert.match(view, /id="lttp-newtable-group"/);
   assert.match(view, /id="lttp-newtable-view-date"/);
+  const tableAtHeader = view.indexOf("<thead");
+  assert.ok(tableAtHeader >= 0, "newtable thead missing");
+  const headerBlock = view.slice(tableAtHeader, view.indexOf("</thead>"));
+  assert.match(headerBlock, />Mã</);
+  assert.match(headerBlock, />Tên</);
+  assert.match(headerBlock, />Đơn vị tính</);
+  assert.match(headerBlock, />Nhóm</);
+  assert.match(headerBlock, />Đối tác mặc định</);
+  assert.match(headerBlock, />Tỷ lệ quy đổi</);
+  assert.match(view, /row\.groupName \|\| "—"/);
+  assert.match(view, /row\.defaultSupplierName \|\| "—"/);
+  assert.match(view, /row\.conversionRate \?\? "—"/);
+  assert.doesNotMatch(view, /<input[^>]*conversionRate/);
+  assert.match(view, /StickyResponsiveTable/);
+  assert.match(view, /min-w-\[/);
   const searchAt = view.indexOf("<search");
   const tableAt = view.indexOf("<StickyResponsiveTable");
   assert.ok(searchAt >= 0 && tableAt > searchAt, "newtable search missing");

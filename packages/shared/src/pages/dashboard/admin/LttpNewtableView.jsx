@@ -33,7 +33,7 @@ export function LttpNewtableView({
     filters: appliedFilters,
     canPartner,
   });
-  const colSpan = 3 + priceColumns.length;
+  const colSpan = 6 + priceColumns.length;
 
   return (
     <div className="space-y-3">
@@ -109,13 +109,16 @@ export function LttpNewtableView({
         ) : null}
       </search>
       <StickyResponsiveTable stickyLevel={1} className="border-border/60">
-        <table className="w-full min-w-[40rem] border-collapse text-left text-[11px]">
+        <table className="w-full min-w-[64rem] border-collapse text-left text-[11px]">
           <caption className="sr-only">Bảng giá LTTP theo ngày</caption>
           <thead className="bg-secondary/90">
             <tr className="border-b border-border text-[10px] uppercase text-muted-foreground">
               <th className="px-2 py-1.5">Mã</th>
               <th className="px-2 py-1.5">Tên</th>
               <th className="px-2 py-1.5">Đơn vị tính</th>
+              <th className="px-2 py-1.5">Nhóm</th>
+              <th className="px-2 py-1.5">Đối tác mặc định</th>
+              <th className="px-2 py-1.5">Tỷ lệ quy đổi</th>
               {priceColumns.map((col) => (
                 <th key={col.key} className="px-2 py-1.5 text-right">
                   {col.label}
@@ -132,6 +135,11 @@ export function LttpNewtableView({
                     <LttpCommodityNameLink id={row.commodityId} name={row.name} />
                   </td>
                   <td className="px-2 py-1">{row.measureUnit || "—"}</td>
+                  <td className="px-2 py-1">{row.groupName || "—"}</td>
+                  <td className="px-2 py-1">{row.defaultSupplierName || "—"}</td>
+                  <td className="whitespace-nowrap px-2 py-1 tabular-nums">
+                    {row.conversionRate ?? "—"}
+                  </td>
                   {priceColumns.map((col) => (
                     <td
                       key={col.key}

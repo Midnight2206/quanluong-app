@@ -27,6 +27,10 @@ function priceOrNull(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+function textOrEmpty(value) {
+  return value == null ? "" : String(value);
+}
+
 /**
  * Read-only newtable rows: active commodities joined to effective prices.
  * Empty filters keep the full active list.
@@ -52,11 +56,17 @@ export function buildNewtableViewRows({
   const rows = [];
   for (const commodity of source) {
     const hit = priceById.get(commodity.id);
+    const sourceCommodity = hit?.commodity;
     const row = {
       commodityId: commodity.id,
-      code: commodity.code ?? hit?.commodity?.code ?? "",
-      name: commodity.name ?? hit?.commodity?.name ?? "",
-      measureUnit: commodity.measureUnit ?? hit?.commodity?.measureUnit ?? "",
+      code: commodity.code ?? sourceCommodity?.code ?? "",
+      name: commodity.name ?? sourceCommodity?.name ?? "",
+      measureUnit: commodity.measureUnit ?? sourceCommodity?.measureUnit ?? "",
+      groupName: textOrEmpty(commodity.group?.name ?? sourceCommodity?.group?.name),
+      defaultSupplierName: textOrEmpty(
+        commodity.defaultLttpSupplier?.name ?? sourceCommodity?.defaultLttpSupplier?.name,
+      ),
+      conversionRate: priceOrNull(commodity.conversionRate ?? sourceCommodity?.conversionRate),
       unitPrice: priceOrNull(hit?.unitPrice),
       tgsxPrice: priceOrNull(hit?.tgsxPrice),
       ...(canPartner ? { partnerUnitPrice: priceOrNull(hit?.partnerUnitPrice) } : {}),
