@@ -584,7 +584,7 @@ lttpRouter.get(
 lttpRouter.get(
   "/commodities/:id/manage",
   validateRequest({ params: commodityParamsSchema, query: itemManageQuerySchema }),
-  unitDataScopeMiddleware({ dataKind: LTTP_COMM, recordIdParam: "id" }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM, recordIdParam: "id", validatedUnitIdOnly: true }),
   permissionMiddleware([routePermissions.getItemManage]),
   asyncHandler(getItemManageController),
 );
@@ -592,7 +592,7 @@ lttpRouter.get(
 lttpRouter.patch(
   "/commodities/:id/price",
   validateRequest({ params: commodityParamsSchema, body: patchItemPriceBodySchema }),
-  unitDataScopeMiddleware({ dataKind: LTTP_COMM, recordIdParam: "id" }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM, recordIdParam: "id", validatedUnitIdOnly: true }),
   permissionMiddleware([routePermissions.patchItemPrice]),
   asyncHandler(patchItemPriceController),
 );

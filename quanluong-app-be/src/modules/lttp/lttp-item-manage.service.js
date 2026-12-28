@@ -5,6 +5,11 @@ import {
   assertUnitIdInScope,
 } from "../../shared/units/unit-scope.service.js";
 import { compareHistoryWinner, findDateConflicts, lookupPricesAsOf, historyYmd, previousRange } from "./lttp-price-history.js";
+import {
+  canViewLttpPartnerPrice,
+  omitPartnerPriceFields,
+  resolvePartnerPriceWrite,
+} from "./lttp-partner-price-access.js";
 
 function parseDateOnly(value) {
   const ymd = String(value || "").slice(0, 10);
@@ -36,6 +41,10 @@ function assertScope(unitId, scope, effectiveUnitIds, dataScope) {
   }
 }
 
+function assertItemManageScope(scope, effectiveUnitIds, dataScope) {
+  assertScope(dataScope.logicalUnitId, scope, effectiveUnitIds, dataScope);
+}
+
 function hasFilter(query) {
   return Boolean(
     query.groupId ||
@@ -45,7 +54,7 @@ function hasFilter(query) {
   );
 }
 
-async function listPriceBoard(query, scope, effectiveUnitIds, dataScope) {
+async function listPriceBoard(query, scope, effectiveUnitIds, dataScope, actor) {
   assertScope(query.unitId, scope, effectiveUnitIds, dataScope);
   if (!hasFilter(query)) {
     return { items: [], filtered: false };
@@ -73,7 +82,7 @@ async function listPriceBoard(query, scope, effectiveUnitIds, dataScope) {
     take: 200,
   });
   const prices = await lookupPricesAsOf(prisma, { storageUnitId, asOfDate: asOf });
-  return {
+  const payload = {
     filtered: true,
     asOfDate: historyYmd(asOf),
     items: commodities.map((row) => {
@@ -86,14 +95,16 @@ async function listPriceBoard(query, scope, effectiveUnitIds, dataScope) {
         groupName: row.group?.name ?? "",
         defaultSupplierName: row.lttpCommodityDefaultSupplier?.lttpSupplier?.name ?? "",
         unitPrice: price?.unitPrice != null ? Number(price.unitPrice) : null,
+        tgsxPrice: price?.tgsxPrice != null ? Number(price.tgsxPrice) : null,
         partnerUnitPrice: price?.partnerUnitPrice != null ? Number(price.partnerUnitPrice) : null,
         priceEffectiveDate: price ? historyYmd(price.effectiveDate) : null,
       };
     }),
   };
+  return canViewLttpPartnerPrice(actor) ? payload : omitPartnerPriceFields(payload);
 }
 
-async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope) {
+async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope, actor) {
   const commodity = await prisma.lttpCommodity.findFirst({
     where: { id: Number(id) },
     include: {
@@ -115,7 +126,7 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
       code: ERROR_CODES.FORBIDDEN,
     });
   }
-  assertUnitIdInScope(dataScope.logicalUnitId, scope);
+  assertItemManageScope(scope, effectiveUnitIds, dataScope);
   const asOf = parseDateOnly(query.date || new Date().toISOString().slice(0, 10));
   const prices = await lookupPricesAsOf(prisma, {
     storageUnitId: dataScope.storageUnitId,
@@ -127,7 +138,7 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
     orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     include: { changedBy: { select: { id: true, username: true } } },
   });
-  return {
+  const payload = {
     commodity: {
       id: commodity.id,
       code: commodity.code,
@@ -155,6 +166,7 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
       return {
         id: row.id,
         unitPrice: Number(row.unitPrice),
+        tgsxPrice: row.tgsxPrice != null ? Number(row.tgsxPrice) : null,
         previousPrice: older ? Number(older.unitPrice) : null,
         partnerUnitPrice: row.partnerUnitPrice != null ? Number(row.partnerUnitPrice) : null,
         effectiveDate: historyYmd(row.effectiveDate),
@@ -164,11 +176,26 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
       };
     }),
   };
+  return canViewLttpPartnerPrice(actor) ? payload : omitPartnerPriceFields(payload);
 }
 
-async function patchItemPrice(id, body, actorUserId, scope, effectiveUnitIds, dataScope) {
-  const detail = await getItemManageDetail(id, { date: body.effectiveDate }, scope, effectiveUnitIds, dataScope);
+async function patchItemPrice(id, body, actor, scope, effectiveUnitIds, dataScope) {
+  const actorUserId = actor?.id ?? null;
+  const canPartner = canViewLttpPartnerPrice(actor);
+  const detail = await getItemManageDetail(
+    id,
+    { date: body.effectiveDate },
+    scope,
+    effectiveUnitIds,
+    dataScope,
+    actor,
+  );
   const ed = parseDateOnly(body.effectiveDate);
+  const prices = await lookupPricesAsOf(prisma, {
+    storageUnitId: dataScope.storageUnitId,
+    asOfDate: ed,
+  });
+  const previousRow = prices.get(detail.commodity.id);
   const conflicts = await findDateConflicts(prisma, {
     commodityIds: [detail.commodity.id],
     effectiveDate: ed,
@@ -182,15 +209,27 @@ async function patchItemPrice(id, body, actorUserId, scope, effectiveUnitIds, da
     });
   }
   const previous = detail.current;
+  const nextTgsx =
+    body.tgsxPrice !== undefined
+      ? body.tgsxPrice == null
+        ? null
+        : body.tgsxPrice
+      : previousRow?.tgsxPrice != null
+        ? Number(previousRow.tgsxPrice)
+        : previous?.tgsxPrice ?? null;
+  const nextPartner = resolvePartnerPriceWrite({
+    requested: Object.prototype.hasOwnProperty.call(body, "partnerUnitPrice")
+      ? body.partnerUnitPrice
+      : undefined,
+    previous: previousRow?.partnerUnitPrice != null ? Number(previousRow.partnerUnitPrice) : null,
+    allowed: canPartner,
+  });
   await prisma.lttpCommodityPriceHistory.create({
     data: {
       commodityId: detail.commodity.id,
       unitPrice: String(body.unitPrice),
-      tgsxPrice: previous?.tgsxPrice != null ? String(previous.tgsxPrice) : null,
-      partnerUnitPrice:
-        body.partnerUnitPrice != null && body.partnerUnitPrice !== ""
-          ? String(body.partnerUnitPrice)
-          : null,
+      tgsxPrice: nextTgsx != null ? String(nextTgsx) : null,
+      partnerUnitPrice: nextPartner != null ? String(nextPartner) : null,
       effectiveDate: ed,
       changedByUserId: actorUserId ?? null,
       source: body.confirmOverwrite ? "overwrite" : "item-manage",
@@ -218,7 +257,7 @@ async function patchItemPrice(id, body, actorUserId, scope, effectiveUnitIds, da
       },
     ],
   });
-  return getItemManageDetail(id, { date: body.effectiveDate }, scope, effectiveUnitIds, dataScope);
+  return getItemManageDetail(id, { date: body.effectiveDate }, scope, effectiveUnitIds, dataScope, actor);
 }
 
 async function describePriceChanges(changes) {
@@ -242,6 +281,7 @@ async function describePriceChanges(changes) {
 }
 
 export {
+  assertItemManageScope,
   describePriceChanges,
   getItemManageDetail,
   listPriceBoard,

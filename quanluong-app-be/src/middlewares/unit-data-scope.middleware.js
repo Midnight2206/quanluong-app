@@ -35,7 +35,7 @@ function parseAsOf(req, extraQueryKeys = []) {
  * @param {import('express').Request} req
  * @returns {number | null}
  */
-function resolveLogicalUnitId(req) {
+function resolveLogicalUnitId(req, { validatedUnitIdOnly = false } = {}) {
   const vb = req.validatedBody?.unitId;
   if (Number.isInteger(vb) && vb > 0) {
     return vb;
@@ -44,16 +44,18 @@ function resolveLogicalUnitId(req) {
   if (Number.isInteger(vq) && vq > 0) {
     return vq;
   }
-  const fromBody = req.body?.unitId;
-  if (Number.isInteger(fromBody) && fromBody > 0) {
-    return fromBody;
-  }
-  const q =
-    req.query?.unitId != null && req.query?.unitId !== ""
-      ? Number(req.query.unitId)
-      : NaN;
-  if (Number.isInteger(q) && q > 0) {
-    return q;
+  if (!validatedUnitIdOnly) {
+    const fromBody = req.body?.unitId;
+    if (Number.isInteger(fromBody) && fromBody > 0) {
+      return fromBody;
+    }
+    const q =
+      req.query?.unitId != null && req.query?.unitId !== ""
+        ? Number(req.query.unitId)
+        : NaN;
+    if (Number.isInteger(q) && q > 0) {
+      return q;
+    }
   }
   const pUnit =
     req.params?.unitId != null && req.params?.unitId !== ""
@@ -84,10 +86,18 @@ function resolveLogicalUnitId(req) {
  *   recordIdParam?: string,
  *   asOfQueryKeys?: string[],
  *   resolveLogicalUnitFallback?: (req: import('express').Request) => Promise<number | null | undefined> | number | null | undefined,
+ *   validatedUnitIdOnly?: boolean,
  * }} opts
  */
 function unitDataScopeMiddleware(opts) {
-  const { dataKind, recordIdParam, asOfQueryKeys = [], resolveLogicalUnitFallback } = opts;
+  const {
+    dataKind,
+    recordIdParam,
+    asOfQueryKeys = [],
+    resolveLogicalUnitFallback,
+    validatedUnitIdOnly = false,
+  } = opts;
+  const unitIdOpts = { validatedUnitIdOnly };
 
   return async (req, _res, next) => {
     try {
@@ -106,7 +116,7 @@ function unitDataScopeMiddleware(opts) {
         req.dataScope = {
           dataKind,
           visibility: "public",
-          logicalUnitId: resolveLogicalUnitId(req),
+          logicalUnitId: resolveLogicalUnitId(req, unitIdOpts),
           storageUnitId: null,
           asOf,
           via: "public_kind",
@@ -114,7 +124,7 @@ function unitDataScopeMiddleware(opts) {
         return next();
       }
 
-      let logicalUnitId = resolveLogicalUnitId(req);
+      let logicalUnitId = resolveLogicalUnitId(req, unitIdOpts);
       if (!logicalUnitId && typeof resolveLogicalUnitFallback === "function") {
         const fromRecord = await resolveLogicalUnitFallback(req);
         if (Number.isInteger(fromRecord) && fromRecord > 0) {
