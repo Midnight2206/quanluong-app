@@ -189,31 +189,28 @@ test("blocked IndexedDB falls back to empty filters and does not throw", async (
   installMemoryStore();
 });
 
-test("newtable filter fields opt out of dirty/yellow unsaved marks; price inputs stay markable", () => {
+test("newtable filter and view-date fields opt out of dirty/yellow unsaved marks", () => {
   const panel = readFileSync(new URL("./AdminLttpPanel.jsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("./LttpNewtableView.jsx", import.meta.url), "utf8");
   const persistHook = readFileSync(
     new URL("../../../hooks/useDraftPersist.js", import.meta.url),
     "utf8",
   );
-  assert.match(panel, /data-ui-preference=["']true["']/);
-  assert.match(panel, /id="lttp-newtable-group"/);
-  assert.match(panel, /id="lttp-newtable-supplier"/);
-  assert.match(panel, /id="lttp-newtable-name"/);
-  assert.match(panel, /id="lttp-newtable-code"/);
-  const newtableAt = panel.indexOf('{sub === "newtable"');
-  const dateAt = panel.indexOf("Ngày áp dụng");
-  const priceAt = panel.indexOf("Đơn giá mới (VNĐ)");
-  assert.ok(newtableAt >= 0, "newtable block missing");
-  assert.ok(dateAt > newtableAt, "date field missing after newtable filters");
-  assert.ok(priceAt > dateAt, "price inputs missing after newtable filters");
-  const searchBlock = panel.slice(newtableAt, dateAt);
+  assert.match(view, /data-ui-preference=["']true["']/);
+  assert.match(view, /id="lttp-newtable-group"/);
+  assert.match(view, /id="lttp-newtable-supplier"/);
+  assert.match(view, /id="lttp-newtable-name"/);
+  assert.match(view, /id="lttp-newtable-code"/);
+  assert.match(view, /id="lttp-newtable-view-date"/);
+  const searchAt = view.indexOf("<search");
+  const tableAt = view.indexOf("<StickyResponsiveTable");
+  assert.ok(searchAt >= 0 && tableAt > searchAt, "newtable search missing");
+  const searchBlock = view.slice(searchAt, tableAt);
   assert.match(searchBlock, /data-ui-preference=["']true["']/);
   assert.match(searchBlock, /lttp-newtable-group/);
   assert.match(searchBlock, /lttp-newtable-code/);
-  assert.doesNotMatch(searchBlock, /Đơn giá mới/);
-  const priceBlock = panel.slice(priceAt, priceAt + 2200);
-  assert.match(priceBlock, /type="number"/);
-  assert.doesNotMatch(priceBlock, /data-ui-preference=["']true["']/);
+  assert.match(searchBlock, /lttp-newtable-view-date/);
+  assert.doesNotMatch(view, /type="number"/);
   assert.match(persistHook, /lttp-newtable-filters/);
   assert.match(panel, /draftType:\s*NEWTABLE_FILTER_DRAFT_TYPE|draftType:\s*["']lttp-newtable-filters["']/);
   assert.match(panel, /normalizeNewtableFilters\(storedNewtableFilters\)/);

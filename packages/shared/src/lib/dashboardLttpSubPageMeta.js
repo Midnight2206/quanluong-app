@@ -28,7 +28,7 @@ export const DASHBOARD_LTTP_SUB_PAGE_META = {
   },
   newtable: {
     title: "LTTP — Cập nhật bảng giá",
-    description: "Tạo hoặc điều chỉnh bảng giá LTTP cho ngày áp dụng.",
+    description: "Xem giá LTTP hiệu lực theo ngày.",
   },
   import: {
     title: "LTTP — Nhập Excel bảng giá",
