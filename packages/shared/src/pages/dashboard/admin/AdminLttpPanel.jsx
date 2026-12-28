@@ -51,6 +51,7 @@ import { cn } from "@/utils/cn";
 import { toSortedCopy } from "@/utils/toSortedCopy";
 import { formatVnd } from "@/utils/formatVnd";
 import { LttpItemManagePanel } from "./LttpItemManagePanel";
+import { LttpCommodityNameLink } from "./LttpCommodityNameLink";
 import {
   NEWTABLE_FILTER_DEBOUNCE_MS,
   NEWTABLE_FILTER_DRAFT_TYPE,
@@ -111,6 +112,7 @@ export function AdminLttpPanel({
   allowUnitPick = false,
   groupsOnly = false,
   routeSub = null,
+  itemCommodityId = null,
   onSubNavigate = null,
 }) {
   const { confirm } = useConfirm();
@@ -463,7 +465,6 @@ export function AdminLttpPanel({
   ]);
   const [importChanges, setImportChanges] = useState(null);
   const [importChangesOpen, setImportChangesOpen] = useState(false);
-  const [historyCommodityId, setHistoryCommodityId] = useState(null);
   /** Tránh reset toàn bộ lưới giá khi RTK refetch `commodities` (mất focus / xóa đang gõ). */
   const priceGridUnitRef = useRef(null);
   const priceGridPrevPtDateRef = useRef(null);
@@ -1102,21 +1103,23 @@ export function AdminLttpPanel({
       [
         { id: "food-groups", label: "Nhóm LTTP", show: canManageLttpGroups },
         { id: "commodities", label: "Mặt hàng", show: canCRead && !groupsOnly },
-        { id: "items", label: "Quản lý mặt hàng", show: canPRead && !groupsOnly },
         { id: "suppliers", label: "Đối tác cung cấp", show: canCRead && !groupsOnly },
-        { id: "tables", label: "Lịch sử bảng giá", show: canPRead && !groupsOnly },
-        { id: "effective", label: "Giá theo ngày", show: canPRead && !groupsOnly },
         { id: "newtable", label: "Cập nhật bảng giá", show: canPRead && canPWrite && !groupsOnly },
         { id: "import", label: "Nhập Excel", show: canPRead && canPWrite && !groupsOnly },
       ].filter((x) => x.show),
     [canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly],
   );
 
+  const showingItem = itemCommodityId != null && Number(itemCommodityId) > 0;
+
   useEffect(() => {
+    if (showingItem) {
+      return;
+    }
     if (subTabs.length && !subTabs.some((t) => t.id === sub)) {
       setSub(subTabs[0].id, { replace: true });
     }
-  }, [subTabs, sub, setSub]);
+  }, [showingItem, subTabs, sub, setSub]);
 
   if (groupsOnly && !canManageLttpGroups) {
     return (
@@ -1157,7 +1160,18 @@ export function AdminLttpPanel({
           <p className="text-xs text-destructive">Chưa có đơn vị làm việc — gán đơn vị cho tài khoản hoặc chọn đơn vị.</p>
         ) : (
           <>
-            {subTabs.length > 1 ? (
+            {showingItem ? (
+              <LttpItemManagePanel
+                unitId={selectedUnitId}
+                canWrite={canPWrite}
+                canWriteCommodity={canCWrite}
+                canReadPrices={canPRead}
+                commodityId={itemCommodityId}
+                user={user}
+              />
+            ) : null}
+
+            {!showingItem && subTabs.length > 1 ? (
               <ScrollableHorizontalStrip
                 role="tablist"
                 aria-label="Mục bảng giá LTTP"
@@ -1204,7 +1218,7 @@ export function AdminLttpPanel({
             ) : null}
 
             <div className="pr-1">
-              {sub === "food-groups" && canManageLttpGroups ? (
+              {showingItem ? null : sub === "food-groups" && canManageLttpGroups ? (
                 <div className="space-y-3">
                   <form data-local-commit-form="true"
                     onSubmit={onAddFoodGroup}
@@ -1279,11 +1293,7 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {sub === "items" && canPRead ? (
-                <LttpItemManagePanel unitId={selectedUnitId} canWrite={canPWrite} user={user} />
-              ) : null}
-
-              {sub === "commodities" && canCRead ? (
+              {!showingItem && sub === "commodities" && canCRead ? (
                 <div className="space-y-3">
                   {canIssueSlipWrite && selectedUnitId != null ? (
                     <>
@@ -1363,7 +1373,9 @@ export function AdminLttpPanel({
                         {commodities.map((c) => (
                           <tr key={c.id} className="border-b border-border/50">
                             <td className="px-2 py-1 font-mono text-[10px]">{c.code}</td>
-                            <td className="px-2 py-1">{c.name}</td>
+                            <td className="px-2 py-1">
+                              <LttpCommodityNameLink id={c.id} name={c.name} />
+                            </td>
                             <td className="px-2 py-1">{c.measureUnit}</td>
                             <td className="px-2 py-1 text-muted-foreground">
                               {c.group?.name ?? "—"}
@@ -1424,7 +1436,7 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {sub === "suppliers" && canCRead ? (
+              {!showingItem && sub === "suppliers" && canCRead ? (
                 <div className="space-y-3">
                   {canCWrite ? (
                     <form data-local-commit-form="true"
@@ -1545,7 +1557,7 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {sub === "tables" && canPRead ? (
+              {!showingItem && sub === "tables" && canPRead ? (
                 <div className="space-y-2">
                   <p className="text-[11px] leading-snug text-muted-foreground">
                     Bảng giá LTTP dùng chung kho đơn vị cấp 1; đơn vị cấp 2 chỉ xem.
@@ -1578,7 +1590,7 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {sub === "effective" && canPRead ? (
+              {!showingItem && sub === "effective" && canPRead ? (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="inline-flex items-center gap-2 text-xs">
@@ -1621,7 +1633,11 @@ export function AdminLttpPanel({
                                 {row.commodity.code}
                               </td>
                               <td className="min-w-0 px-3 py-2 align-middle leading-snug text-foreground">
-                                <span className="line-clamp-2">{row.commodity.name}</span>
+                                <LttpCommodityNameLink
+                                  id={row.commodity.id}
+                                  name={row.commodity.name}
+                                  className="line-clamp-2"
+                                />
                               </td>
                               <td className="whitespace-nowrap px-3 py-2 align-middle text-right tabular-nums text-foreground">
                                 {formatVnd(row.unitPrice)}
@@ -1649,7 +1665,7 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {sub === "newtable" && canPWrite ? (
+              {!showingItem && sub === "newtable" && canPWrite ? (
                 <form data-local-commit-form="true" onSubmit={onSavePriceTable} className="space-y-3">
                   <search className="flex flex-wrap items-end gap-2">
                     <div className="contents" data-ui-preference="true">
@@ -1755,14 +1771,7 @@ export function AdminLttpPanel({
                           <tr key={r.commodityId} className="border-b border-border/50">
                             <td className="px-2 py-1 font-mono text-[10px]">{r.code}</td>
                             <td className="px-2 py-1">
-                              {r.name}
-                              <button
-                                type="button"
-                                className="ml-2 text-[10px] text-primary underline"
-                                onClick={() => setHistoryCommodityId(r.commodityId)}
-                              >
-                                Chi tiết
-                              </button>
+                              <LttpCommodityNameLink id={r.commodityId} name={r.name} />
                             </td>
                             <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums text-muted-foreground">
                               {cur != null && cur.unitPrice != null ? formatVnd(cur.unitPrice) : "—"}
@@ -1817,7 +1826,7 @@ export function AdminLttpPanel({
                 </form>
               ) : null}
 
-              {sub === "import" && canPWrite ? (
+              {!showingItem && sub === "import" && canPWrite ? (
                 <form data-local-commit-form="true" onSubmit={onImport} className="max-w-xl space-y-3 text-xs">
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="min-w-[10rem] flex-1 space-y-0.5">
@@ -1896,22 +1905,6 @@ export function AdminLttpPanel({
                       </tbody>
                     </table>
                     <Button type="button" className="mt-3 h-8 text-xs" onClick={() => setImportChangesOpen(false)}>Đóng</Button>
-                  </div>
-                </div>
-              ) : null}
-
-              {historyCommodityId ? (
-                <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-                  <button type="button" className="absolute inset-0 bg-background/80" aria-label="Đóng" onClick={() => setHistoryCommodityId(null)} />
-                  <div role="dialog" aria-modal="true" aria-label="Chi tiết mặt hàng" data-local-scroll="true" className="relative max-h-[min(92dvh,36rem)] w-full max-w-2xl overflow-auto overscroll-contain rounded-t-xl border border-border bg-card p-4 sm:rounded-xl">
-                    <LttpItemManagePanel
-                      unitId={selectedUnitId}
-                      canWrite={canPWrite}
-                      commodityId={historyCommodityId}
-                      detailOnly
-                      user={user}
-                    />
-                    <Button type="button" className="mt-3 h-8 text-xs" onClick={() => setHistoryCommodityId(null)}>Đóng</Button>
                   </div>
                 </div>
               ) : null}

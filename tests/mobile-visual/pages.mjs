@@ -11,8 +11,6 @@ const LTTP_SUBS = [
   "food-groups",
   "commodities",
   "suppliers",
-  "tables",
-  "effective",
   "newtable",
   "import",
 ];

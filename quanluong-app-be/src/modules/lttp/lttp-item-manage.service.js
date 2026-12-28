@@ -45,6 +45,16 @@ function assertItemManageScope(scope, effectiveUnitIds, dataScope) {
   assertScope(dataScope.logicalUnitId, scope, effectiveUnitIds, dataScope);
 }
 
+function actorHasPriceRead(actor) {
+  if (actor?.type?.name === "superadmin") return true;
+  const flat = (actor?.permissions || []).map((permission) => permission.code || permission);
+  if (flat.includes("lttp.prices.read")) return true;
+  const nested = [...(actor?.type?.permissions || []), ...(actor?.jobTitle?.permissions || [])].map(
+    (row) => row?.permission?.code || row?.code,
+  );
+  return nested.includes("lttp.prices.read");
+}
+
 function hasFilter(query) {
   return Boolean(
     query.groupId ||
@@ -138,6 +148,7 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
     orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     include: { changedBy: { select: { id: true, username: true } } },
   });
+  const canReadPrices = actorHasPriceRead(actor);
   const payload = {
     commodity: {
       id: commodity.id,
@@ -146,11 +157,15 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
       measureUnit: commodity.measureUnit,
       conversionRate: commodity.conversionRate != null ? Number(commodity.conversionRate) : null,
       isActive: commodity.isActive,
+      groupId: commodity.groupId ?? commodity.group?.id ?? null,
+      groupCode: commodity.group?.code ?? "",
       groupName: commodity.group?.name ?? "",
       defaultSupplierId: commodity.lttpCommodityDefaultSupplier?.lttpSupplierId ?? null,
       defaultSupplierName: commodity.lttpCommodityDefaultSupplier?.lttpSupplier?.name ?? "",
     },
-    current: current
+    current: !canReadPrices
+      ? null
+      : current
       ? {
           unitPrice: Number(current.unitPrice),
           partnerUnitPrice: current.partnerUnitPrice != null ? Number(current.partnerUnitPrice) : null,
@@ -158,7 +173,7 @@ async function getItemManageDetail(id, query, scope, effectiveUnitIds, dataScope
           effectiveDate: historyYmd(current.effectiveDate),
         }
       : null,
-    history: history.map((row) => {
+    history: !canReadPrices ? [] : history.map((row) => {
       const older = [...history]
         .filter((candidate) => compareHistoryWinner(candidate, row) < 0)
         .sort(compareHistoryWinner)
@@ -242,6 +257,8 @@ async function patchItemPrice(id, body, actor, scope, effectiveUnitIds, dataScop
       scope,
       effectiveUnitIds,
       dataScope,
+      actor,
+      { notifyChange: false },
     );
   }
   const { queuePriceChangeNotify } = await import("../notifications/notifications.events.js");

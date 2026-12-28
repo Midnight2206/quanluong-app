@@ -55,6 +55,10 @@ export const ROUTE_ACCESS_RULES = {
     description: "LTTP — bảng giá",
     requiredPermissions: [PERMISSIONS.LTTP_PRICES_READ],
   },
+  "dashboard-lttp-item": {
+    description: "LTTP — chi tiết mặt hàng",
+    requiredPermissions: [PERMISSIONS.LTTP_COMMODITIES_READ, PERMISSIONS.LTTP_PRICES_READ],
+  },
   "dashboard-lttp-effective": {
     description: "LTTP — giá theo ngày",
     requiredPermissions: [PERMISSIONS.LTTP_PRICES_READ],
@@ -139,7 +143,7 @@ export const ROUTE_ACCESS_KEYS = Object.freeze(Object.keys(ROUTE_ACCESS_RULES));
 export const DASHBOARD_LTTP_SUB_ACCESS_KEY = Object.freeze({
   "food-groups": "dashboard-lttp-food-groups",
   commodities: "dashboard-lttp-commodities",
-  items: "dashboard-lttp-price-tables",
+  items: "dashboard-lttp-item",
   suppliers: "dashboard-lttp-suppliers",
   tables: "dashboard-lttp-price-tables",
   effective: "dashboard-lttp-effective",

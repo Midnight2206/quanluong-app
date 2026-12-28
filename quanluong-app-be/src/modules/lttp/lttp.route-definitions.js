@@ -92,7 +92,7 @@ const LTTP_ROUTE_DEFINITIONS = [
     path: "/commodities/:id/manage",
     pathRoute: "/api/lttp/commodities/:id/manage",
     permission: {
-      code: LTTP_PERMISSIONS.PRICES_READ,
+      code: LTTP_PERMISSIONS.COMMODITIES_READ,
       name: "LTTP item manage detail",
       description: "Chi tiết mặt hàng, giá hiện tại và lịch sử đổi giá.",
     },

@@ -1,14 +1,5 @@
 /** Các đoạn con hợp lệ trong `/dashboard/lttp/:lttpSub` (khớp AdminLttpPanel). */
-export const DASHBOARD_LTTP_SUB_PATHS = [
-  "food-groups",
-  "commodities",
-  "items",
-  "suppliers",
-  "tables",
-  "effective",
-  "newtable",
-  "import",
-];
+export { DASHBOARD_LTTP_SUB_PATHS } from "./lttpDashboardRoutes.js";
 
 /**
  * Tab dashboard cấp 1 cho admin / user nghiệp vụ (theo đơn vị & vận hành).

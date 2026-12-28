@@ -307,7 +307,7 @@ async function notifyPriceChanged({ storageUnitId, actorUserId, changes }, db = 
         severity: NOTIFICATION_SEVERITY.INFO,
         title: "Đổi giá mặt hàng",
         body: `${label}: ${change.previousPrice ?? "—"} → ${change.newPrice} (áp dụng ${change.effectiveDate}).`,
-        href: `/dashboard/lttp/items?commodityId=${change.commodityId}`,
+        href: `/dashboard/lttp/${change.commodityId}`,
         unitId: Number(storageUnitId),
         actorUserId,
       },
@@ -322,6 +322,33 @@ function queuePriceChangeNotify(payload) {
   scheduleNotify(() => notifyPriceChanged(payload));
 }
 
+async function notifyCommodityChanged({ storageUnitId, actorUserId, commodityId, summary }, db = defaultPrisma) {
+  const users = await listActiveUnitUsers(storageUnitId, db);
+  const admins = users.filter((user) => user?.type?.name === "admin" || user?.type?.name === "superadmin");
+  const commodity = await db.lttpCommodity.findUnique({
+    where: { id: Number(commodityId) },
+    select: { id: true, code: true, name: true },
+  });
+  const label = commodity ? `${commodity.code} ${commodity.name}` : `Mặt hàng #${commodityId}`;
+  return createForRecipients(
+    admins,
+    {
+      type: NOTIFICATION_TYPES.COMMODITY_CHANGED,
+      severity: NOTIFICATION_SEVERITY.INFO,
+      title: "Cập nhật mặt hàng",
+      body: summary ? `${label}: ${summary}` : `${label} đã được cập nhật.`,
+      href: `/dashboard/lttp/${commodityId}`,
+      unitId: Number(storageUnitId),
+      actorUserId,
+    },
+    db,
+  );
+}
+
+function queueCommodityChangeNotify(payload) {
+  scheduleNotify(() => notifyCommodityChanged(payload));
+}
+
 export {
   notifySlipPending,
   notifySlipApproved,
@@ -333,6 +360,8 @@ export {
   queueLevel2SlipCreated,
   notifyPriceChanged,
   queuePriceChangeNotify,
+  notifyCommodityChanged,
+  queueCommodityChangeNotify,
   stockAlertsFromDay,
   ymdOf,
 };
