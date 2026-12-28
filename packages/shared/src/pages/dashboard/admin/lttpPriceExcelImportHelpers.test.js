@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   LTTP_EXCEL_ACCEPT,
   describeLttpExcelFileChoice,
+  filterLttpExcelPreviewItems,
   lttpExcelImportStatusLabel,
+  lttpExcelPreviewRowStatus,
 } from "./lttpPriceExcelImportHelpers.js";
 import { canSeeLttpPartnerPrice } from "./lttpNewtableFilters.js";
 
@@ -40,6 +42,56 @@ test("Nhập Excel tab is limited to the same level-1 rule as partner price", ()
   assert.match(ui, /accept=\{LTTP_EXCEL_ACCEPT\}|accept=".xlsx"/);
   assert.match(ui, /Xác nhận lưu/);
   assert.doesNotMatch(ui, /accept="\.xlsx,\.xls"/);
+});
+
+test("preview badges distinguish new, price-change, and unchanged rows", () => {
+  const priceChanges = [{ code: "GAO" }, { code: "MUOI" }];
+  assert.equal(lttpExcelPreviewRowStatus({ action: "create", code: "MUOI" }, priceChanges), "Mới");
+  assert.equal(lttpExcelPreviewRowStatus({ action: "update-price", code: "GAO" }, priceChanges), "Đổi giá");
+  assert.equal(lttpExcelPreviewRowStatus({ action: "update-price", code: "DUONG" }, priceChanges), "Cũ");
+});
+
+test("preview filters and search stay client-side by status, code, or name", () => {
+  const items = [
+    { action: "create", code: "MUOI", name: "Muối i-ốt" },
+    { action: "update-price", code: "GAO", name: "Gạo tẻ" },
+    { action: "update-price", code: "DUONG", name: "Đường kính" },
+  ];
+  const priceChanges = [{ code: "GAO" }, { code: "MUOI" }];
+  assert.deepEqual(
+    filterLttpExcelPreviewItems(items, { filter: "new", priceChanges }).map((row) => row.code),
+    ["MUOI"],
+  );
+  assert.deepEqual(
+    filterLttpExcelPreviewItems(items, { filter: "changed", priceChanges }).map((row) => row.code),
+    ["GAO"],
+  );
+  assert.deepEqual(
+    filterLttpExcelPreviewItems(items, { filter: "old", priceChanges }).map((row) => row.code),
+    ["DUONG"],
+  );
+  assert.deepEqual(
+    filterLttpExcelPreviewItems(items, { filter: "all", query: "gạo", priceChanges }).map((row) => row.code),
+    ["GAO"],
+  );
+  assert.deepEqual(
+    filterLttpExcelPreviewItems(items, { filter: "all", query: "đường", priceChanges }).map((row) => row.code),
+    ["DUONG"],
+  );
+});
+
+test("import layout is two columns, drops the note field, and keeps confirm gated", () => {
+  const ui = readFileSync(new URL("./LttpPriceExcelImport.jsx", import.meta.url), "utf8");
+  assert.match(ui, /lg:grid-cols-\[360px_minmax\(0,1fr\)\]/);
+  assert.doesNotMatch(ui, /max-w-3xl/);
+  assert.doesNotMatch(ui, /Ghi chú/);
+  assert.match(ui, /note:\s*null/);
+  assert.match(ui, /Chọn file \.xlsx/);
+  assert.match(ui, /Chưa có dữ liệu xem trước/);
+  assert.match(ui, /Tên mặt hàng/);
+  assert.match(ui, /validCount > 0 && preview\.problemCount === 0 && !saving/);
+  assert.match(ui, /fileInputRef\.current\?\.click\(\)/);
+  assert.match(ui, /max-lg:min-h-11/);
 });
 
 test("price-change dialog close form is not nested in the import form", () => {
