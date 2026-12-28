@@ -34,9 +34,7 @@ import {
 } from "@/features/lttp/api/lttpApi";
 import { useGetUnitsQuery } from "@/features/units/api/unitsApi";
 import { resolveDefaultLttpStorageUnitId, LTTP_STORAGE_UNIT_NAME } from "@/pages/lttpNhapXuat/lttpStorageUnitDefault";
-import { DASHBOARD_LTTP_SUB_ACCESS_KEY } from "@/features/route-access/routeAccessRegistry";
-import { GuardedNavLink } from "@/hocs/GuardedNavLink";
-import { ScrollableHorizontalStrip } from "@/components/common/ScrollableHorizontalStrip";
+import { listVisibleLttpDashboardSubtabs } from "@/pages/dashboard/lttpDashboardSubtabs";
 import { StickyResponsiveTable } from "@/components/common/StickyHorizontalTable";
 import { useConfirm } from "@/contexts/ConfirmProvider";
 import { useTargetUnitScope } from "@/contexts/TargetUnitScopeContext";
@@ -141,16 +139,6 @@ export function AdminLttpPanel({
     }
     return resolveDefaultLttpStorageUnitId(sortedUnits, fallback);
   }, [groupsOnly, canPickAnyUnit, workingUnitId, sortedUnits, defaultUnitId]);
-
-  const selectedUnitLabel = useMemo(() => {
-    if (selectedUnitId == null) {
-      return null;
-    }
-    if (!canPickAnyUnit && user?.unit?.id != null && Number(user.unit.id) === Number(selectedUnitId)) {
-      return user.unit.name ?? `#${selectedUnitId}`;
-    }
-    return sortedUnits.find((u) => Number(u.id) === Number(selectedUnitId))?.name ?? `#${selectedUnitId}`;
-  }, [selectedUnitId, canPickAnyUnit, user?.unit, sortedUnits]);
 
   const [subInternal, setSubInternal] = useState("commodities");
   const sub =
@@ -775,13 +763,15 @@ export function AdminLttpPanel({
 
   const subTabs = useMemo(
     () =>
-      [
-        { id: "food-groups", label: "Nhóm LTTP", show: canManageLttpGroups },
-        { id: "commodities", label: "Mặt hàng", show: (canCRead || (canPRead && canPWrite)) && !groupsOnly },
-        { id: "suppliers", label: "Đối tác cung cấp", show: canCRead && !groupsOnly },
-        { id: "import", label: "Nhập Excel", show: canImportExcel },
-      ].filter((x) => x.show),
-    [canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly, canImportExcel],
+      listVisibleLttpDashboardSubtabs({
+        user,
+        canManageLttpGroups,
+        canCRead,
+        canPRead,
+        canPWrite,
+        groupsOnly,
+      }),
+    [user, canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly],
   );
 
   const showingItem = itemCommodityId != null && Number(itemCommodityId) > 0;
@@ -814,22 +804,6 @@ export function AdminLttpPanel({
   return (
     <Card className="shadow-soft w-full min-w-0">
       <CardContent className="flex flex-col gap-3">
-        {!groupsOnly ? (
-          <p className="text-xs text-muted-foreground">
-            Đơn vị LTTP:{" "}
-            {selectedUnitLabel ? (
-              <span className="font-medium text-foreground">{selectedUnitLabel}</span>
-            ) : (
-              <span className="text-destructive">chưa xác định</span>
-            )}
-            {canPickAnyUnit ? (
-              <span className="block text-[10px] text-muted-foreground sm:inline sm:pl-1">
-                (chọn đơn vị trên thanh «Đơn vị đang xem» nếu cần)
-              </span>
-            ) : null}
-          </p>
-        ) : null}
-
         {!groupsOnly && !selectedUnitId ? (
           <p className="text-xs text-destructive">Chưa có đơn vị làm việc — gán đơn vị cho tài khoản hoặc chọn đơn vị.</p>
         ) : (
@@ -843,52 +817,6 @@ export function AdminLttpPanel({
                 commodityId={itemCommodityId}
                 user={user}
               />
-            ) : null}
-
-            {!showingItem && subTabs.length > 1 ? (
-              <ScrollableHorizontalStrip
-                role="tablist"
-                aria-label="Mục bảng giá LTTP"
-                className="shrink-0 border-b border-border/70 bg-background/80 pb-px"
-                innerClassName="flex flex-nowrap gap-0.5"
-              >
-                {subTabs.map((t) => {
-                  const tabBase =
-                    "relative shrink-0 whitespace-nowrap rounded-t-md px-2.5 py-2.5 text-left text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-9 sm:text-sm sm:px-3";
-                  const tabOn =
-                    "text-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary";
-                  const tabOff = "text-muted-foreground hover:text-foreground";
-
-                  if (isRouteDriven && !groupsOnly) {
-                    const routeKey = DASHBOARD_LTTP_SUB_ACCESS_KEY[t.id];
-                    return (
-                      <GuardedNavLink
-                        key={t.id}
-                        role="tab"
-                        routeAccessKey={routeKey}
-                        href={`/dashboard/lttp/${t.id}`}
-                        end
-                        className={({ isActive }) => cn(tabBase, isActive ? tabOn : tabOff)}
-                      >
-                        {t.label}
-                      </GuardedNavLink>
-                    );
-                  }
-
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={sub === t.id}
-                      className={cn(tabBase, sub === t.id ? tabOn : tabOff)}
-                      onClick={() => setSub(t.id, {})}
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </ScrollableHorizontalStrip>
             ) : null}
 
             <div className="pr-1">

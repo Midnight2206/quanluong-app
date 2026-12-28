@@ -3,20 +3,39 @@
 import { useEffect, useMemo } from "react";
 import { LayoutDashboard } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useCurrentUser } from "@/features/auth/model/authSlice";
+import { useCurrentUser, useHasPermission } from "@/features/auth/model/authSlice";
+import { PERMISSIONS } from "@/features/permissions/constants/permissions";
 import { useRouteAccessByKey } from "@/features/route-access/routeAccessHooks";
 import { ClientRedirect } from "@/hocs/ClientRedirect";
 import { GuardedNavLink } from "@/hocs/GuardedNavLink";
 import { ScrollableHorizontalStrip } from "@/components/common/ScrollableHorizontalStrip";
 import { writePersistedNavTab } from "@/hooks/usePersistedNavTab";
 import { DASHBOARD_TAB_META } from "@/pages/dashboard/dashboardTabMeta";
+import { DashboardLttpTabMenu } from "@/pages/dashboard/DashboardLttpTabMenu";
+import { listVisibleLttpDashboardSubtabs } from "@/pages/dashboard/lttpDashboardSubtabs";
 import { cn } from "@/utils/cn";
 import { SUPERADMIN_PORTAL_CHOOSER_PATH } from "@/utils/postLoginPath";
+
+const TAB_CLASS =
+  "relative shrink-0 whitespace-nowrap rounded-t-md px-2.5 py-2.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-9 sm:text-sm sm:px-3";
+
+function tabClassName({ isActive }) {
+  return cn(
+    TAB_CLASS,
+    isActive
+      ? "text-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary"
+      : "text-muted-foreground hover:text-foreground",
+  );
+}
 
 export function DashboardLayout({ children }) {
   const user = useCurrentUser();
   const byKey = useRouteAccessByKey();
   const pathname = usePathname();
+  const canManageLttpGroups = useHasPermission(PERMISSIONS.LTTP_GROUPS_MANAGE);
+  const canCRead = useHasPermission(PERMISSIONS.LTTP_COMMODITIES_READ);
+  const canPRead = useHasPermission(PERMISSIONS.LTTP_PRICES_READ);
+  const canPWrite = useHasPermission(PERMISSIONS.LTTP_PRICES_WRITE);
 
   const tabMeta = DASHBOARD_TAB_META;
 
@@ -37,6 +56,19 @@ export function DashboardLayout({ children }) {
         return byKey[key] !== "forbidden";
       }),
     [byKey, tabMeta],
+  );
+
+  const lttpSubtabs = useMemo(
+    () =>
+      listVisibleLttpDashboardSubtabs({
+        user,
+        canManageLttpGroups,
+        canCRead,
+        canPRead,
+        canPWrite,
+        routeAccessByKey: byKey,
+      }),
+    [user, canManageLttpGroups, canCRead, canPRead, canPWrite, byKey],
   );
 
   if (!user) {
@@ -69,23 +101,25 @@ export function DashboardLayout({ children }) {
           innerClassName="flex flex-nowrap gap-0.5"
         >
           {visibleTabs.map((tab) => {
-            const href = tab.nestedUnder === "lttp" ? "/dashboard/lttp" : `/dashboard/${tab.path}`;
-            const useEnd = tab.nestedUnder !== "lttp";
+            if (tab.nestedUnder === "lttp") {
+              const isLttpActive = pathname === "/dashboard/lttp" || pathname.startsWith("/dashboard/lttp/");
+              return (
+                <DashboardLttpTabMenu
+                  key={tab.path}
+                  items={lttpSubtabs}
+                  isActive={isLttpActive}
+                  tabClassName={tabClassName}
+                />
+              );
+            }
             return (
               <GuardedNavLink
                 key={tab.path}
                 routeAccessKey={tab.routeAccessKey}
-                href={href}
-                end={useEnd}
+                href={`/dashboard/${tab.path}`}
+                end
                 role="tab"
-                className={({ isActive }) =>
-                  cn(
-                    "relative shrink-0 whitespace-nowrap rounded-t-md px-2.5 py-2.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-9 sm:text-sm sm:px-3",
-                    isActive
-                      ? "text-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary"
-                      : "text-muted-foreground hover:text-foreground",
-                  )
-                }
+                className={tabClassName}
               >
                 {tab.label}
               </GuardedNavLink>

@@ -62,7 +62,7 @@ test("LTTP nav drops the three removed tabs and item names link to detail", () =
   assert.doesNotMatch(panel, /LttpWarehouseBuyerCard/);
   assert.doesNotMatch(panel, /LttpAiAutoAcceptCard/);
   assert.match(panel, /LttpCommodityNameLink|LttpNewtableView/);
-  assert.match(panel, /id: "commodities"/);
+  assert.match(panel, /listVisibleLttpDashboardSubtabs/);
   assert.match(panel, /sub === "commodities"/);
   assert.match(panel, /LttpNewtableView/);
   assert.match(panel, /sub === "commodities" && canPRead/);

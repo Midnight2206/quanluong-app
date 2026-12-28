@@ -38,7 +38,9 @@ test("Nhập Excel tab is limited to the same level-1 rule as partner price", ()
   const panel = readFileSync(new URL("./AdminLttpPanel.jsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("./LttpPriceExcelImport.jsx", import.meta.url), "utf8");
   assert.match(panel, /canSeeLttpPartnerPrice/);
-  assert.match(panel, /id: "import"/);
+  assert.match(panel, /listVisibleLttpDashboardSubtabs/);
+  const subtabs = readFileSync(new URL("../lttpDashboardSubtabs.js", import.meta.url), "utf8");
+  assert.match(subtabs, /id: "import"/);
   assert.match(ui, /accept=\{LTTP_EXCEL_ACCEPT\}|accept=".xlsx"/);
   assert.match(ui, /Xác nhận lưu/);
   assert.doesNotMatch(ui, /accept="\.xlsx,\.xls"/);
