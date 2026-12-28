@@ -97,7 +97,14 @@ export async function loadNewtableFilters({ userId, unitId }) {
 }
 
 /** Display gate only. Backend `canViewLttpPartnerPrice` is the authority. */
+function isLevel1UnitDepth(depth) {
+  if (typeof depth === "string") {
+    return depth.trim() === "0";
+  }
+  return Number.isInteger(depth) && depth === 0;
+}
+
 export function canSeeLttpPartnerPrice(user) {
   if (user?.type?.name === "superadmin") return true;
-  return user?.type?.name === "admin" && Number(user?.unit?.depth) === 0;
+  return user?.type?.name === "admin" && isLevel1UnitDepth(user?.unit?.depth);
 }

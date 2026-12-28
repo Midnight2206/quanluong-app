@@ -1,10 +1,17 @@
 import { AppError } from "../../errors/app-error.js";
 import { ERROR_CODES } from "../../errors/error-codes.js";
 
+function isLevel1UnitDepth(depth) {
+  if (typeof depth === "string") {
+    return depth.trim() === "0";
+  }
+  return Number.isInteger(depth) && depth === 0;
+}
+
 function canViewLttpPartnerPrice(actor) {
   const typeName = actor?.type?.name;
   if (typeName === "superadmin") return true;
-  return typeName === "admin" && Number(actor?.unit?.depth) === 0;
+  return typeName === "admin" && isLevel1UnitDepth(actor?.unit?.depth);
 }
 
 function omitPartnerPriceFields(value) {
@@ -42,4 +49,4 @@ function resolvePartnerPriceWrite({ requested, previous, allowed }) {
   return requested;
 }
 
-export { canViewLttpPartnerPrice, omitPartnerPriceFields, resolvePartnerPriceWrite };
+export { canViewLttpPartnerPrice, isLevel1UnitDepth, omitPartnerPriceFields, resolvePartnerPriceWrite };

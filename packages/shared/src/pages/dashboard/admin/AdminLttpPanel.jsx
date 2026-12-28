@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDraftPersist } from "@/hooks/useDraftPersist";
 import {
-  Download,
   Loader2,
   Pencil,
   Plus,
   Save,
   Table2,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -29,7 +27,6 @@ import {
   useGetLttpFoodGroupsCatalogQuery,
   useGetLttpFoodGroupsQuery,
   useGetLttpPriceTablesQuery,
-  useImportLttpPriceTableMutation,
   usePatchLttpCommodityMutation,
   usePatchLttpFoodGroupMutation,
   usePatchLttpSupplierMutation,
@@ -43,7 +40,6 @@ import { ScrollableHorizontalStrip } from "@/components/common/ScrollableHorizon
 import { StickyResponsiveTable } from "@/components/common/StickyHorizontalTable";
 import { useConfirm } from "@/contexts/ConfirmProvider";
 import { useTargetUnitScope } from "@/contexts/TargetUnitScopeContext";
-import httpClient from "@/services/httpClient";
 import { notifyError, notifySuccess } from "@/services/notify";
 import { cn } from "@/utils/cn";
 import { toSortedCopy } from "@/utils/toSortedCopy";
@@ -56,7 +52,9 @@ import {
   NEWTABLE_FILTER_DRAFT_TYPE,
   applyNewtableFilterChange,
   normalizeNewtableFilters,
+  canSeeLttpPartnerPrice,
 } from "./lttpNewtableFilters";
+import { LttpPriceExcelImport } from "./LttpPriceExcelImport";
 import { defaultNewtableViewDate } from "./lttpNewtableViewHelpers";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
 
@@ -193,7 +191,6 @@ export function AdminLttpPanel({
   const [patchCommodity] = usePatchLttpCommodityMutation();
   const [deleteCommodity] = useDeleteLttpCommodityMutation();
   const [deletePriceTable] = useDeleteLttpPriceTableMutation();
-  const [importPrice] = useImportLttpPriceTableMutation();
   const [createFoodGroup] = useCreateLttpFoodGroupMutation();
   const [patchFoodGroup] = usePatchLttpFoodGroupMutation();
   const [deleteFoodGroup] = useDeleteLttpFoodGroupMutation();
@@ -426,17 +423,10 @@ export function AdminLttpPanel({
     groupsOnly,
     canPRead,
   ]);
-  const [importChanges, setImportChanges] = useState(null);
-  const [importChangesOpen, setImportChangesOpen] = useState(false);
   const { data: applyDateEffectiveData, isLoading: applyDatePriceLoad } = useGetLttpEffectivePricesQuery(
     { unitId: selectedUnitId, date: ptDate },
     { skip: !selectedUnitId || !canPRead || !ptDate },
   );
-
-  const [impFile, setImpFile] = useState(null);
-  const [impDate, setImpDate] = useState(() => localYmd());
-  const [impNote, setImpNote] = useState("");
-  const [impTplLoading, setImpTplLoading] = useState(false);
 
   const {
     draft: lttpAdminDraft,
@@ -502,12 +492,6 @@ export function AdminLttpPanel({
       if (typeof s.newSupTax === "string") {
         setNewSupTax(s.newSupTax);
       }
-      if (typeof s.impDate === "string") {
-        setImpDate(s.impDate);
-      }
-      if (typeof s.impNote === "string") {
-        setImpNote(s.impNote);
-      }
     }
     lttpAdminReadyRef.current = true;
   }, [selectedUnitId, lttpAdminPersistReady, groupsOnly]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -530,8 +514,6 @@ export function AdminLttpPanel({
       newSupAddr,
       newSupGpkd,
       newSupTax,
-      impDate,
-      impNote,
     });
   }, [
     groupsOnly,
@@ -549,8 +531,6 @@ export function AdminLttpPanel({
     newSupAddr,
     newSupGpkd,
     newSupTax,
-    impDate,
-    impNote,
     lttpAdminPersistReady,
     persistLttpAdminDraft,
   ]);
@@ -791,81 +771,7 @@ export function AdminLttpPanel({
     }
   }
 
-  async function onImport(e) {
-    e.preventDefault();
-    if (!selectedUnitId || !impFile) {
-      notifyError("Chọn file Excel.");
-      return;
-    }
-    if (!impDate) {
-      notifyError("Chọn ngày áp dụng trước khi nhập.");
-      return;
-    }
-    const runImport = async (confirmOverwrite) =>
-      importPrice({
-        file: impFile,
-        unitId: selectedUnitId,
-        effectiveDate: impDate,
-        note: impNote.trim() || null,
-        confirmOverwrite,
-      }).unwrap();
-    try {
-      const result = await runImport(false);
-      setImportChanges(result?.changes || []);
-      setImportChangesOpen(true);
-      notifySuccess(`Đã nhập. ${result?.changedCount ?? 0} mặt hàng đổi giá.`);
-      setImpFile(null);
-    } catch (err) {
-      const conflicts = err?.data?.error?.details?.conflicts || err?.data?.details?.conflicts;
-      if (err?.status === 409 && conflicts?.length) {
-        const ok = window.confirm(
-          `Đã có giá ngày ${impDate} cho ${conflicts.map((row) => row.code).join(", ")}. Ghi đè?`,
-        );
-        if (!ok) return;
-        try {
-          const result = await runImport(true);
-          setImportChanges(result?.changes || []);
-      setImportChangesOpen(true);
-          notifySuccess(`Đã nhập. ${result?.changedCount ?? 0} mặt hàng đổi giá.`);
-          setImpFile(null);
-        } catch (retryErr) {
-          notifyError(retryErr?.data?.message || "Nhập không thành công.");
-        }
-        return;
-      }
-      notifyError(err?.data?.message || "Nhập không thành công.");
-    }
-  }
-
-  async function downloadImportTemplate() {
-    if (!selectedUnitId) {
-      notifyError("Chọn đơn vị.");
-      return;
-    }
-    setImpTplLoading(true);
-    try {
-      const res = await httpClient.get("/lttp/price-tables/import-template", {
-        params: { unitId: selectedUnitId, date: impDate },
-        responseType: "blob",
-      });
-      const blob = new Blob([res.data], {
-        type:
-          res.headers["content-type"] ||
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `lttp-mau-banggia-u${selectedUnitId}-${impDate}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-      notifySuccess("Đã tải file mẫu.");
-    } catch (err) {
-      notifyError(err?.response?.data?.message || err?.message || "Không tải được mẫu.");
-    } finally {
-      setImpTplLoading(false);
-    }
-  }
+  const canImportExcel = canPRead && canPWrite && !groupsOnly && canSeeLttpPartnerPrice(user);
 
   const subTabs = useMemo(
     () =>
@@ -873,9 +779,9 @@ export function AdminLttpPanel({
         { id: "food-groups", label: "Nhóm LTTP", show: canManageLttpGroups },
         { id: "commodities", label: "Mặt hàng", show: (canCRead || (canPRead && canPWrite)) && !groupsOnly },
         { id: "suppliers", label: "Đối tác cung cấp", show: canCRead && !groupsOnly },
-        { id: "import", label: "Nhập Excel", show: canPRead && canPWrite && !groupsOnly },
+        { id: "import", label: "Nhập Excel", show: canImportExcel },
       ].filter((x) => x.show),
-    [canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly],
+    [canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly, canImportExcel],
   );
 
   const showingItem = itemCommodityId != null && Number(itemCommodityId) > 0;
@@ -1319,87 +1225,8 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {!showingItem && sub === "import" && canPWrite ? (
-                <form data-local-commit-form="true" onSubmit={onImport} className="max-w-xl space-y-3 text-xs">
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="min-w-[10rem] flex-1 space-y-0.5">
-                      Ngày áp dụng (mẫu + nhập)
-                      <input type="date" className={inputClass} value={impDate} onChange={(e) => setImpDate(e.target.value)} />
-                    </label>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-9 gap-1.5 text-xs"
-                      disabled={impTplLoading || !selectedUnitId}
-                      onClick={() => downloadImportTemplate()}
-                    >
-                      {impTplLoading ? (
-                        <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                      ) : (
-                        <Download className="size-3.5" aria-hidden />
-                      )}
-                      Tải mẫu Excel
-                    </Button>
-                  </div>
-                  <label className="block space-y-0.5">
-                    Ghi chú
-                    <input className={inputClass} value={impNote} onChange={(e) => setImpNote(e.target.value)} />
-                  </label>
-                  <label className="block space-y-0.5">
-                    File .xlsx
-                    <input
-                      type="file"
-                      accept=".xlsx,.xls"
-                      className="mt-1 block w-full text-[11px]"
-                      onChange={(e) => setImpFile(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                  <Button type="submit" className="gap-1.5 text-xs" disabled={!impDate}>
-                    <Upload className="size-3.5" aria-hidden />
-                    Nhập
-                  </Button>
-                  {importChanges ? (
-                    <button
-                      type="button"
-                      className="text-xs text-primary underline"
-                      onClick={() => setImportChangesOpen(true)}
-                    >
-                      {importChanges.length} mặt hàng đổi giá
-                    </button>
-                  ) : null}
-                </form>
-              ) : null}
-
-              {importChanges && importChangesOpen ? (
-                <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4" role="presentation">
-                  <button type="button" className="absolute inset-0 bg-background/80" aria-label="Đóng" onClick={() => setImportChangesOpen(false)} />
-                  <div role="dialog" aria-modal="true" aria-labelledby="lttp-import-changes-title" className="relative max-h-[min(92dvh,36rem)] w-full max-w-2xl overflow-auto rounded-t-xl border border-border bg-card p-4 sm:rounded-xl">
-                    <p id="lttp-import-changes-title" className="mb-2 text-sm font-medium">Mặt hàng đổi giá</p>
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="text-[10px] uppercase text-muted-foreground">
-                          <th className="py-1">Mã</th>
-                          <th className="py-1 text-right">Giá cũ</th>
-                          <th className="py-1">Hiệu lực cũ</th>
-                          <th className="py-1 text-right">Giá mới</th>
-                          <th className="py-1">Ngày mới</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {importChanges.map((row) => (
-                          <tr key={row.commodityId} className="border-t border-border/50">
-                            <td className="py-1">{row.commodityId}</td>
-                            <td className="py-1 text-right">{row.previousPrice != null ? formatVnd(row.previousPrice) : "—"}</td>
-                            <td className="py-1">{row.previousFrom || "—"}{row.previousTo ? ` → ${row.previousTo}` : ""}</td>
-                            <td className="py-1 text-right">{formatVnd(row.newPrice)}</td>
-                            <td className="py-1">{row.effectiveDate}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <Button type="button" className="mt-3 h-8 text-xs" onClick={() => setImportChangesOpen(false)}>Đóng</Button>
-                  </div>
-                </div>
+              {!showingItem && sub === "import" && canImportExcel ? (
+                <LttpPriceExcelImport selectedUnitId={selectedUnitId} />
               ) : null}
 
               {editId && canCWrite && editingCommodity ? (
