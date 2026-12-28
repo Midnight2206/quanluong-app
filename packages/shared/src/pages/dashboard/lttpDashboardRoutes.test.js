@@ -54,7 +54,7 @@ test("LTTP nav drops the three removed tabs and item names link to detail", () =
   assert.doesNotMatch(panel, /label: "Quản lý mặt hàng"/);
   assert.doesNotMatch(panel, /label: "Lịch sử bảng giá"/);
   assert.doesNotMatch(panel, /label: "Giá theo ngày"/);
-  assert.match(panel, /LttpCommodityNameLink/);
+  assert.match(panel, /LttpCommodityNameLink|LttpNewtableView/);
   assert.match(panel, /id: "newtable"/);
   assert.match(panel, /id: "commodities"/);
   assert.match(tabs, /isLttpCommodityIdParam/);

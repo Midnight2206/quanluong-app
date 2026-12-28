@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { StickyResponsiveTable } from "@/components/common/StickyHorizontalTable";
 import {
@@ -17,6 +19,7 @@ import { formatVnd } from "@/utils/formatVnd";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
 import { cn } from "@/utils/cn";
 import { canSeeLttpPartnerPrice } from "./lttpNewtableFilters";
+import { resolveLttpItemBack } from "../lttpItemBack";
 
 const OTHER_CODE = "other";
 
@@ -35,6 +38,7 @@ export function LttpItemManagePanel({
   commodityId = null,
   user = null,
 }) {
+  const router = useRouter();
   const selectedId = commodityId ? Number(commodityId) : null;
   const canPartner = canSeeLttpPartnerPrice(user);
   const [date] = useState(localYmd);
@@ -148,22 +152,61 @@ export function LttpItemManagePanel({
     }
   }
 
+  function goBack() {
+    const decision = resolveLttpItemBack({
+      historyLength: window.history.length,
+      referrer: document.referrer,
+      currentOrigin: window.location.origin,
+    });
+    if (decision.action === "back") {
+      router.back();
+      return;
+    }
+    router.push(decision.href);
+  }
+
+  const backButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      className="h-9 gap-1 px-2 text-xs max-lg:min-h-11"
+      onClick={goBack}
+    >
+      <ChevronLeft className="size-3.5" aria-hidden />
+      Quay lại
+    </Button>
+  );
+
   if (!selectedId) {
-    return <p className="text-xs text-muted-foreground">Không có mặt hàng.</p>;
+    return (
+      <div className="space-y-3">
+        {backButton}
+        <p className="text-xs text-muted-foreground">Không có mặt hàng.</p>
+      </div>
+    );
   }
   if (detailQuery.isLoading) {
-    return <p className="text-xs text-muted-foreground">Đang tải…</p>;
+    return (
+      <div className="space-y-3">
+        {backButton}
+        <p className="text-xs text-muted-foreground">Đang tải…</p>
+      </div>
+    );
   }
   if (detailQuery.isError || !detail?.commodity) {
     return (
-      <p className="text-xs text-destructive">
-        {detailQuery.error?.data?.message || "Không tải được mặt hàng."}
-      </p>
+      <div className="space-y-3">
+        {backButton}
+        <p className="text-xs text-destructive">
+          {detailQuery.error?.data?.message || "Không tải được mặt hàng."}
+        </p>
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {backButton}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">
           {detail.commodity.code} · {detail.commodity.name}

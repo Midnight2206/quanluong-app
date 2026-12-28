@@ -5,7 +5,6 @@ import {
   Loader2,
   Pencil,
   Plus,
-  RefreshCw,
   Save,
   Table2,
   Trash2,
@@ -19,7 +18,6 @@ import { PERMISSIONS } from "@/features/permissions/constants/permissions";
 import {
   useCreateLttpCommodityMutation,
   useCreateLttpFoodGroupMutation,
-  useCreateLttpPriceTableMutation,
   useCreateLttpSupplierMutation,
   useDeleteLttpCommodityMutation,
   useDeleteLttpFoodGroupMutation,
@@ -52,21 +50,17 @@ import { toSortedCopy } from "@/utils/toSortedCopy";
 import { formatVnd } from "@/utils/formatVnd";
 import { LttpItemManagePanel } from "./LttpItemManagePanel";
 import { LttpCommodityNameLink } from "./LttpCommodityNameLink";
+import { LttpNewtableView } from "./LttpNewtableView";
 import {
   NEWTABLE_FILTER_DEBOUNCE_MS,
   NEWTABLE_FILTER_DRAFT_TYPE,
   applyNewtableFilterChange,
-  hasNewtableFilter,
-  matchNewtableRow,
   normalizeNewtableFilters,
 } from "./lttpNewtableFilters";
+import { defaultNewtableViewDate } from "./lttpNewtableView";
 import { LttpAiAutoAcceptCard } from "./LttpAiAutoAcceptCard";
 import { LttpWarehouseBuyerCard } from "./LttpWarehouseBuyerCard";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
-
-/** Ẩn nút tăng/giảm của `type="number"` (Chrome / Edge / Safari). */
-const noSpinnerNumClass =
-  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 /** Tham chiếu cố định khi RTK Query chưa có `data` / bị skip — tránh `useEffect(..., [data])` lặp vô hạn. */
 const RTK_EMPTY_ARRAY = [];
@@ -80,18 +74,6 @@ const P = {
 };
 
 const OTHER_CODE = "other";
-
-/** Ô «mới» coi như chưa gõ — cho phép điền mặc định khi API giá theo ngày áp dụng tải xong. */
-function isPtRowNewPricesBlank(old) {
-  if (!old) {
-    return false;
-  }
-  const up = old.unitPrice;
-  const upBlank = up === "" || up == null || up === 0 || up === "0";
-  const tg = old.tgsxPrice;
-  const tgBlank = tg == null || tg === "" || tg === "0";
-  return upBlank && tgBlank;
-}
 
 function sortUnitsByPath(units) {
   return toSortedCopy(units || [], (a, b) => (a.path || "").localeCompare(b.path || ""));
@@ -214,7 +196,6 @@ export function AdminLttpPanel({
   const [createCommodity] = useCreateLttpCommodityMutation();
   const [patchCommodity] = usePatchLttpCommodityMutation();
   const [deleteCommodity] = useDeleteLttpCommodityMutation();
-  const [createPriceTable] = useCreateLttpPriceTableMutation();
   const [deletePriceTable] = useDeleteLttpPriceTableMutation();
   const [importPrice] = useImportLttpPriceTableMutation();
   const [createFoodGroup] = useCreateLttpFoodGroupMutation();
@@ -284,16 +265,6 @@ export function AdminLttpPanel({
     [commodities, editId],
   );
 
-  /** Giá đang hiệu lực tại `effectiveDate` — dùng cột «hiện tại» ở tab Cập nhật bảng giá. */
-  const effectivePriceByCommodityId = useMemo(() => {
-    const items = effectiveData?.items || [];
-    const m = new Map();
-    for (const row of items) {
-      m.set(row.commodity.id, { unitPrice: row.unitPrice, tgsxPrice: row.tgsxPrice });
-    }
-    return m;
-  }, [effectiveData?.items]);
-
   useEffect(() => {
     if (!editId || !canCWrite) {
       return undefined;
@@ -332,9 +303,7 @@ export function AdminLttpPanel({
     }
   }, [editGroupCode]);
 
-  const [ptDate, setPtDate] = useState(() => localYmd());
-  const [ptNote, setPtNote] = useState("");
-  const [ptRows, setPtRows] = useState([]);
+  const [ptDate, setPtDate] = useState(() => defaultNewtableViewDate());
   const [ptFilterGroup, setPtFilterGroup] = useState("");
   const [ptFilterSupplier, setPtFilterSupplier] = useState("");
   const [ptFilterName, setPtFilterName] = useState("");
@@ -350,8 +319,6 @@ export function AdminLttpPanel({
     }),
     [ptFilterGroup, ptFilterSupplier, ptAppliedName, ptAppliedCode],
   );
-  const ptFilterOn = hasNewtableFilter(ptAppliedFilters);
-
   useEffect(() => {
     if (!ptFilterName.trim()) {
       setPtAppliedName("");
@@ -465,22 +432,10 @@ export function AdminLttpPanel({
   ]);
   const [importChanges, setImportChanges] = useState(null);
   const [importChangesOpen, setImportChangesOpen] = useState(false);
-  /** Tránh reset toàn bộ lưới giá khi RTK refetch `commodities` (mất focus / xóa đang gõ). */
-  const priceGridUnitRef = useRef(null);
-  const priceGridPrevPtDateRef = useRef(null);
-  /** Giá hiệu lực tại ngày áp dụng bảng — mặc định cột «mới». */
   const { data: applyDateEffectiveData, isLoading: applyDatePriceLoad } = useGetLttpEffectivePricesQuery(
     { unitId: selectedUnitId, date: ptDate },
-    { skip: !selectedUnitId || !canPRead },
+    { skip: !selectedUnitId || !canPRead || !ptDate },
   );
-  const applyDatePriceByCommodityId = useMemo(() => {
-    const items = applyDateEffectiveData?.items || [];
-    const m = new Map();
-    for (const row of items) {
-      m.set(row.commodity.id, { unitPrice: row.unitPrice, tgsxPrice: row.tgsxPrice });
-    }
-    return m;
-  }, [applyDateEffectiveData?.items]);
 
   const [impFile, setImpFile] = useState(null);
   const [impDate, setImpDate] = useState(() => localYmd());
@@ -498,7 +453,6 @@ export function AdminLttpPanel({
   });
   const lttpAdminHydrateKey = useRef(null);
   const lttpAdminReadyRef = useRef(false);
-  const skipPtGridBuildRef = useRef(false);
 
   useLayoutEffect(() => {
     lttpAdminReadyRef.current = false;
@@ -515,16 +469,6 @@ export function AdminLttpPanel({
     if (s) {
       if (typeof s.effectiveDate === "string") {
         setEffectiveDate(s.effectiveDate);
-      }
-      if (typeof s.ptDate === "string") {
-        setPtDate(s.ptDate);
-      }
-      if (typeof s.ptNote === "string") {
-        setPtNote(s.ptNote);
-      }
-      if (Array.isArray(s.ptRows)) {
-        skipPtGridBuildRef.current = true;
-        setPtRows(s.ptRows);
       }
       if (typeof s.newCode === "string") {
         setNewCode(s.newCode);
@@ -578,9 +522,6 @@ export function AdminLttpPanel({
     }
     persistLttpAdminDraft({
       effectiveDate,
-      ptDate,
-      ptNote,
-      ptRows,
       newCode,
       newName,
       newDvt,
@@ -600,9 +541,6 @@ export function AdminLttpPanel({
     groupsOnly,
     selectedUnitId,
     effectiveDate,
-    ptDate,
-    ptNote,
-    ptRows,
     newCode,
     newName,
     newDvt,
@@ -620,77 +558,6 @@ export function AdminLttpPanel({
     lttpAdminPersistReady,
     persistLttpAdminDraft,
   ]);
-
-  useEffect(() => {
-    if (skipPtGridBuildRef.current) {
-      skipPtGridBuildRef.current = false;
-      return;
-    }
-    if (!commodities.length) {
-      setPtRows([]);
-      priceGridUnitRef.current = null;
-      priceGridPrevPtDateRef.current = null;
-      return;
-    }
-    const uid = selectedUnitId;
-    const prevUid = priceGridUnitRef.current;
-    const unitSwitched = prevUid != null && prevUid !== uid;
-    const prevPt = priceGridPrevPtDateRef.current;
-    const ptDateChanged = prevPt != null && prevPt !== ptDate;
-    priceGridUnitRef.current = uid;
-    priceGridPrevPtDateRef.current = ptDate;
-
-    setPtRows((prev) => {
-      const prevById = new Map(prev.map((r) => [r.commodityId, r]));
-      return commodities
-        .filter((c) => c.isActive)
-        .map((c) => {
-          const hit = applyDatePriceByCommodityId.get(c.id);
-          const hasApplyRef = hit?.unitPrice != null && Number.isFinite(Number(hit.unitPrice));
-          const upFromRef = hasApplyRef ? Number(hit.unitPrice) : 0;
-          const tgsxFromRef =
-            hit?.tgsxPrice != null && Number.isFinite(Number(hit.tgsxPrice)) ? Number(hit.tgsxPrice) : null;
-
-          if (unitSwitched || ptDateChanged) {
-            return {
-              commodityId: c.id,
-              code: c.code,
-              name: c.name,
-              unitPrice: upFromRef,
-              tgsxPrice: tgsxFromRef,
-            };
-          }
-
-          const old = prevById.get(c.id);
-          if (old) {
-            if (isPtRowNewPricesBlank(old) && hasApplyRef) {
-              return {
-                commodityId: c.id,
-                code: c.code,
-                name: c.name,
-                unitPrice: upFromRef,
-                tgsxPrice: tgsxFromRef,
-              };
-            }
-            return {
-              commodityId: c.id,
-              code: c.code,
-              name: c.name,
-              unitPrice: old.unitPrice,
-              tgsxPrice: old.tgsxPrice,
-            };
-          }
-
-          return {
-            commodityId: c.id,
-            code: c.code,
-            name: c.name,
-            unitPrice: upFromRef,
-            tgsxPrice: tgsxFromRef,
-          };
-        });
-    });
-  }, [commodities, selectedUnitId, ptDate, applyDatePriceByCommodityId]);
 
   function openEdit(c) {
     setEditId(c.id);
@@ -909,100 +776,6 @@ export function AdminLttpPanel({
       notifySuccess("Đã xóa nhóm.");
     } catch (err) {
       notifyError(err?.data?.message || "Không xóa được.");
-    }
-  }
-
-  function fillNewPricesFromApplyDate() {
-    setPtRows((prev) =>
-      prev.map((r) => {
-        const hit = applyDatePriceByCommodityId.get(r.commodityId);
-        const has = hit?.unitPrice != null && Number.isFinite(Number(hit.unitPrice));
-        return {
-          ...r,
-          unitPrice: has ? Number(hit.unitPrice) : 0,
-          tgsxPrice:
-            hit?.tgsxPrice != null && Number.isFinite(Number(hit.tgsxPrice)) ? Number(hit.tgsxPrice) : null,
-        };
-      }),
-    );
-    notifySuccess(`Đã điền cột «mới» theo giá hiệu lực tại ngày áp dụng (${ptDate}).`);
-  }
-
-  function fillNewPricesFromReferenceDate() {
-    setPtRows((prev) =>
-      prev.map((r) => {
-        const hit = effectivePriceByCommodityId.get(r.commodityId);
-        return {
-          ...r,
-          unitPrice: hit?.unitPrice != null ? Number(hit.unitPrice) : r.unitPrice,
-          tgsxPrice: hit?.tgsxPrice != null ? Number(hit.tgsxPrice) : r.tgsxPrice,
-        };
-      }),
-    );
-    notifySuccess(`Đã điền cột «mới» theo cột «hiện tại» (ngày tham chiếu ${effectiveDate}).`);
-  }
-
-  async function onSavePriceTable(e) {
-    e.preventDefault();
-    if (!selectedUnitId || !ptFilterOn) {
-      notifyError("Chọn điều kiện lọc trước khi lưu.");
-      return;
-    }
-    const visibleIds = new Set(
-      ptRows
-        .filter((r) => {
-          const commodity = commodities.find((c) => c.id === r.commodityId);
-          return matchNewtableRow(r, commodity, ptAppliedFilters);
-        })
-        .map((r) => r.commodityId),
-    );
-    const rows = ptRows
-      .filter((r) => visibleIds.has(r.commodityId))
-      .map((r) => ({
-        commodityId: r.commodityId,
-        unitPrice: Number(r.unitPrice),
-        tgsxPrice:
-          r.tgsxPrice === "" || r.tgsxPrice == null || Number.isNaN(Number(r.tgsxPrice))
-            ? null
-            : Number(r.tgsxPrice),
-      }))
-      .filter((r) => Number.isFinite(r.unitPrice) && r.unitPrice >= 0);
-    if (!rows.length) {
-      notifyError("Cần ít nhất một dòng có đơn giá.");
-      return;
-    }
-    if (!ptDate) {
-      notifyError("Chọn ngày áp dụng.");
-      return;
-    }
-    const save = async (confirmOverwrite) => {
-      await createPriceTable({
-        unitId: selectedUnitId,
-        effectiveDate: ptDate,
-        note: ptNote.trim() || null,
-        rows,
-        confirmOverwrite,
-      }).unwrap();
-    };
-    try {
-      await save(false);
-      notifySuccess("Đã lưu bảng giá cho ngày áp dụng.");
-    } catch (err) {
-      const conflicts = err?.data?.error?.details?.conflicts || err?.data?.details?.conflicts;
-      if (err?.status === 409 && conflicts?.length) {
-        const ok = window.confirm(
-          `Đã có giá ngày ${ptDate} cho ${conflicts.map((row) => row.code).join(", ")}. Ghi đè?`,
-        );
-        if (!ok) return;
-        try {
-          await save(true);
-          notifySuccess("Đã lưu bảng giá cho ngày áp dụng.");
-        } catch (retryErr) {
-          notifyError(retryErr?.data?.message || "Không lưu được.");
-        }
-        return;
-      }
-      notifyError(err?.data?.message || "Không lưu được.");
     }
   }
 
@@ -1666,164 +1439,26 @@ export function AdminLttpPanel({
               ) : null}
 
               {!showingItem && sub === "newtable" && canPWrite ? (
-                <form data-local-commit-form="true" onSubmit={onSavePriceTable} className="space-y-3">
-                  <search className="flex flex-wrap items-end gap-2">
-                    <div className="contents" data-ui-preference="true">
-                      <label className="text-xs" htmlFor="lttp-newtable-group">
-                        Nhóm
-                        <select
-                          id="lttp-newtable-group"
-                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                          value={ptFilterGroup}
-                          onChange={(e) => patchPtFilter("groupId", e.target.value)}
-                        >
-                          <option value="">Tất cả</option>
-                          {foodGroups.map((g) => (
-                            <option key={g.id} value={g.id}>{g.name}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs" htmlFor="lttp-newtable-supplier">
-                        Đối tác mặc định
-                        <select
-                          id="lttp-newtable-supplier"
-                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                          value={ptFilterSupplier}
-                          onChange={(e) => patchPtFilter("supplierId", e.target.value)}
-                        >
-                          <option value="">Tất cả</option>
-                          {suppliers.map((s) => (
-                            <option key={s.id} value={s.id}>{s.name}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs" htmlFor="lttp-newtable-name">
-                        Tên
-                        <input
-                          id="lttp-newtable-name"
-                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                          value={ptFilterName}
-                          autoComplete="off"
-                          onChange={(e) => patchPtFilter("name", e.target.value)}
-                        />
-                      </label>
-                      <label className="text-xs" htmlFor="lttp-newtable-code">
-                        Mã
-                        <input
-                          id="lttp-newtable-code"
-                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                          value={ptFilterCode}
-                          autoComplete="off"
-                          autoCorrect="off"
-                          spellCheck={false}
-                          onChange={(e) => patchPtFilter("code", e.target.value)}
-                        />
-                      </label>
-                    </div>
-                    <label className="text-xs">
-                      Ngày áp dụng
-                      <input type="date" className={cn(inputClass, "mt-0.5 block")} value={ptDate} onChange={(e) => setPtDate(e.target.value)} />
-                    </label>
-                    <label className="text-xs">
-                      Ngày tham chiếu (giá hiện tại)
-                      <input
-                        type="date"
-                        className={cn(inputClass, "mt-0.5 block")}
-                        value={effectiveDate}
-                        onChange={(e) => setEffectiveDate(e.target.value)}
-                      />
-                    </label>
-                    <label className="min-w-[12rem] flex-1 text-xs">
-                      Ghi chú
-                      <input className={cn(inputClass, "mt-0.5 block")} value={ptNote} onChange={(e) => setPtNote(e.target.value)} />
-                    </label>
-                    <Button type="button" variant="secondary" className="h-8 gap-1 text-xs" onClick={fillNewPricesFromApplyDate}>
-                      <RefreshCw className="size-3.5" aria-hidden />
-                      Lấy theo ngày áp dụng ({ptDate})
-                    </Button>
-                    <Button type="button" variant="ghost" className="h-8 gap-1 text-xs" onClick={fillNewPricesFromReferenceDate}>
-                      Theo ngày tham chiếu ({effectiveDate})
-                    </Button>
-                    {applyDatePriceLoad ? (
-                      <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
-                    ) : null}
-                  </search>
-                  <StickyResponsiveTable stickyLevel={1} className="border-border/60">
-                    <table className="w-full min-w-[56rem] border-collapse text-left text-[11px]">
-                      <thead className="bg-secondary/90">
-                        <tr className="border-b border-border text-[10px] uppercase text-muted-foreground">
-                          <th className="px-2 py-1.5">Mã</th>
-                          <th className="px-2 py-1.5">Tên</th>
-                          <th className="px-2 py-1.5 text-right">Đơn giá hiện tại</th>
-                          <th className="px-2 py-1.5 text-right">TGSX hiện tại</th>
-                          <th className="px-2 py-1.5">Đơn giá mới (VNĐ)</th>
-                          <th className="px-2 py-1.5">TGSX mới (VNĐ)</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(ptFilterOn ? ptRows.filter((r) => {
-                          const commodity = commodities.find((c) => c.id === r.commodityId);
-                          return matchNewtableRow(r, commodity, ptAppliedFilters);
-                        }) : []).map((r) => {
-                          const i = ptRows.findIndex((row) => row.commodityId === r.commodityId);
-                          const cur = effectivePriceByCommodityId.get(r.commodityId);
-                          return (
-                          <tr key={r.commodityId} className="border-b border-border/50">
-                            <td className="px-2 py-1 font-mono text-[10px]">{r.code}</td>
-                            <td className="px-2 py-1">
-                              <LttpCommodityNameLink id={r.commodityId} name={r.name} />
-                            </td>
-                            <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums text-muted-foreground">
-                              {cur != null && cur.unitPrice != null ? formatVnd(cur.unitPrice) : "—"}
-                            </td>
-                            <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums text-muted-foreground">
-                              {cur != null && cur.tgsxPrice != null ? formatVnd(cur.tgsxPrice) : "—"}
-                            </td>
-                            <td className="px-2 py-1">
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                step="0.01"
-                                className={cn(inputClass, noSpinnerNumClass, "min-w-[6rem] py-1")}
-                                value={r.unitPrice}
-                                onChange={(e) => {
-                                  const v = e.target.value;
-                                  setPtRows((prev) => {
-                                    const next = [...prev];
-                                    next[i] = { ...next[i], unitPrice: v === "" ? "" : Number(v) };
-                                    return next;
-                                  });
-                                }}
-                              />
-                            </td>
-                            <td className="px-2 py-1">
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                step="0.01"
-                                className={cn(inputClass, noSpinnerNumClass, "min-w-[6rem] py-1")}
-                                value={r.tgsxPrice ?? ""}
-                                onChange={(e) => {
-                                  const v = e.target.value;
-                                  setPtRows((prev) => {
-                                    const next = [...prev];
-                                    next[i] = { ...next[i], tgsxPrice: v === "" ? null : Number(v) };
-                                    return next;
-                                  });
-                                }}
-                              />
-                            </td>
-                          </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </StickyResponsiveTable>
-                  <Button type="submit" className="gap-1.5 text-xs">
-                    <Save className="size-3.5" aria-hidden />
-                    Lưu bảng giá
-                  </Button>
-                </form>
+                <LttpNewtableView
+                  user={user}
+                  foodGroups={foodGroups}
+                  suppliers={suppliers}
+                  commodities={commodities}
+                  filterGroup={ptFilterGroup}
+                  filterSupplier={ptFilterSupplier}
+                  filterName={ptFilterName}
+                  filterCode={ptFilterCode}
+                  appliedFilters={ptAppliedFilters}
+                  onFilterChange={patchPtFilter}
+                  viewDate={ptDate}
+                  onViewDateChange={(next) => {
+                    if (next) {
+                      setPtDate(next);
+                    }
+                  }}
+                  items={applyDateEffectiveData?.items || []}
+                  loading={applyDatePriceLoad}
+                />
               ) : null}
 
               {!showingItem && sub === "import" && canPWrite ? (

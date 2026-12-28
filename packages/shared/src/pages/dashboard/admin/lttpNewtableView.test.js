@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+  buildNewtableViewRows,
+  defaultNewtableViewDate,
+  newtableViewPriceColumns,
+} from "./lttpNewtableView.js";
+
+test("default view date is the local calendar day, not UTC", () => {
+  const localMorning = new Date(2026, 11, 28, 0, 30, 0);
+  assert.equal(defaultNewtableViewDate(localMorning), "2026-12-28");
+  const localEvening = new Date(2026, 11, 28, 23, 45, 0);
+  assert.equal(defaultNewtableViewDate(localEvening), "2026-12-28");
+});
+
+test("price columns follow partner-price permission", () => {
+  assert.deepEqual(newtableViewPriceColumns(false), [
+    { key: "unitPrice", label: "Giá thị trường" },
+    { key: "tgsxPrice", label: "Giá TGSX" },
+  ]);
+  assert.deepEqual(newtableViewPriceColumns(true), [
+    { key: "unitPrice", label: "Giá thị trường" },
+    { key: "tgsxPrice", label: "Giá TGSX" },
+    { key: "partnerUnitPrice", label: "Giá đối tác" },
+  ]);
+});
+
+test("view rows join commodity identity with effective prices and keep partner only when allowed", () => {
+  const commodities = [
+    {
+      id: 1,
+      code: "GAO01",
+      name: "Gạo tẻ",
+      measureUnit: "kg",
+      isActive: true,
+      groupId: 2,
+      defaultLttpSupplier: { id: 8 },
+    },
+    {
+      id: 2,
+      code: "MUOI",
+      name: "Muối",
+      measureUnit: "kg",
+      isActive: false,
+      groupId: 2,
+    },
+  ];
+  const items = [
+    {
+      commodity: { id: 1, code: "GAO01", name: "Gạo tẻ", measureUnit: "kg" },
+      unitPrice: 18000,
+      tgsxPrice: 17000,
+      partnerUnitPrice: 17500,
+    },
+  ];
+  const rows = buildNewtableViewRows({
+    commodities,
+    items,
+    filters: { groupId: "", supplierId: "", name: "", code: "" },
+    canPartner: true,
+  });
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], {
+    commodityId: 1,
+    code: "GAO01",
+    name: "Gạo tẻ",
+    measureUnit: "kg",
+    unitPrice: 18000,
+    tgsxPrice: 17000,
+    partnerUnitPrice: 17500,
+  });
+
+  const hidden = buildNewtableViewRows({
+    commodities,
+    items,
+    filters: { groupId: "", supplierId: "", name: "", code: "" },
+    canPartner: false,
+  });
+  assert.equal(hidden[0].partnerUnitPrice, undefined);
+  assert.equal(hidden[0].unitPrice, 18000);
+  assert.equal(hidden[0].tgsxPrice, 17000);
+});
+
+test("empty filters still list active commodities; name filter narrows the table", () => {
+  const commodities = [
+    { id: 1, code: "GAO01", name: "Gạo tẻ", measureUnit: "kg", isActive: true, groupId: 2 },
+    { id: 3, code: "BOTMI", name: "Bột mì", measureUnit: "kg", isActive: true, groupId: 4 },
+  ];
+  const items = [
+    { commodity: { id: 1 }, unitPrice: 1, tgsxPrice: 1, partnerUnitPrice: 1 },
+    { commodity: { id: 3 }, unitPrice: 2, tgsxPrice: 2, partnerUnitPrice: 2 },
+  ];
+  const all = buildNewtableViewRows({
+    commodities,
+    items,
+    filters: { groupId: "", supplierId: "", name: "", code: "" },
+    canPartner: false,
+  });
+  assert.deepEqual(
+    all.map((row) => row.code),
+    ["GAO01", "BOTMI"],
+  );
+  const named = buildNewtableViewRows({
+    commodities,
+    items,
+    filters: { groupId: "", supplierId: "", name: "gạo", code: "" },
+    canPartner: false,
+  });
+  assert.deepEqual(
+    named.map((row) => row.code),
+    ["GAO01"],
+  );
+});
+
+test("newtable page is view-only: one date, no save grid, date opts out of yellow marks", () => {
+  const panel = readFileSync(new URL("./AdminLttpPanel.jsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("./LttpNewtableView.jsx", import.meta.url), "utf8");
+  const source = `${panel}\n${view}`;
+  assert.match(source, /id="lttp-newtable-view-date"/);
+  assert.match(source, /data-ui-preference=["']true["']/);
+  assert.doesNotMatch(source, /Ngày tham chiếu/);
+  assert.doesNotMatch(source, /Lấy theo ngày áp dụng/);
+  assert.doesNotMatch(source, /Theo ngày tham chiếu/);
+  assert.doesNotMatch(source, /Lưu bảng giá/);
+  assert.doesNotMatch(source, /Đơn giá mới \(VNĐ\)/);
+  assert.doesNotMatch(source, /TGSX mới \(VNĐ\)/);
+  const newtableAt = panel.indexOf('sub === "newtable"');
+  const importAt = panel.indexOf('sub === "import"');
+  assert.ok(newtableAt >= 0, "newtable block missing");
+  assert.ok(importAt > newtableAt, "import block missing after newtable");
+  const newtableBlock = panel.slice(newtableAt, importAt);
+  assert.doesNotMatch(newtableBlock, /Ngày áp dụng/);
+  assert.doesNotMatch(newtableBlock, /Ghi chú/);
+  assert.match(newtableBlock, /LttpNewtableView/);
+  assert.match(view, /Đơn vị tính|ĐVT/);
+  assert.match(view, /LttpCommodityNameLink/);
+  assert.match(view, /canSeeLttpPartnerPrice|canPartner/);
+  assert.match(view, /id="lttp-newtable-group"/);
+  assert.match(view, /id="lttp-newtable-view-date"/);
+  const searchAt = view.indexOf("<search");
+  const tableAt = view.indexOf("<StickyResponsiveTable");
+  assert.ok(searchAt >= 0 && tableAt > searchAt, "newtable search missing");
+  const searchBlock = view.slice(searchAt, tableAt);
+  assert.match(searchBlock, /data-ui-preference=["']true["']/);
+  assert.match(searchBlock, /lttp-newtable-view-date/);
+});
