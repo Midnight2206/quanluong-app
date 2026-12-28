@@ -15,6 +15,7 @@ import { connectChatSocket } from "@/features/chat/chatSocketClient";
 import { qk } from "@/app/query/queryKeys";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/utils/cn";
+import { NotificationRow } from "./NotificationRow";
 
 function safeAppHref(href) {
   const value = String(href || "").trim();
@@ -126,21 +127,7 @@ export function NotificationBell() {
             <p className="px-2 py-3 text-sm text-muted-foreground">Chưa có thông báo.</p>
           ) : null}
           {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={cn(
-                "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left hover:bg-secondary max-lg:min-h-11",
-                item.isRead ? "opacity-70" : "",
-              )}
-              onClick={() => openItem(item)}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{item.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{item.message}</span>
-              </span>
-              {!item.isRead ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" /> : null}
-            </button>
+            <NotificationRow key={item.id} item={item} compact onOpen={openItem} />
           ))}
         </div>
         <Link
