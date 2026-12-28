@@ -129,6 +129,23 @@ function currentUserFixture(extra) {
   };
 }
 
+test("mapCurrentUser returns unit.depth 0 and 1", () => {
+  const level1 = mapCurrentUser(
+    currentUserFixture({
+      unit: { id: 10, name: "Kho 1", description: null, depth: 0 },
+    }),
+  );
+  assert.equal(level1.unit.depth, 0);
+  assert.equal(typeof level1.unit.depth, "number");
+
+  const level2 = mapCurrentUser(
+    currentUserFixture({
+      unit: { id: 11, name: "Tiểu đoàn 1", description: null, depth: 1 },
+    }),
+  );
+  assert.equal(level2.unit.depth, 1);
+});
+
 test("mapCurrentUser exposes zaloLinked and omits zaloUserId", () => {
   const linked = mapCurrentUser(currentUserFixture({ zaloUserId: "z-9" }));
   assert.equal(linked.zaloLinked, true);
