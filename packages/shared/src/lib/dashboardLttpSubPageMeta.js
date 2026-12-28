@@ -1,3 +1,5 @@
+import { getLttpItemPageMeta, isLttpCommodityIdParam } from "../pages/dashboard/lttpDashboardRoutes.js";
+
 /** Title + mô tả cho `/dashboard/lttp/:lttpSub` (khớp tab AdminLttpPanel). */
 export const DASHBOARD_LTTP_SUB_PAGE_META = {
   "food-groups": {
@@ -39,6 +41,9 @@ export const DASHBOARD_LTTP_SUB_PAGE_META = {
  */
 export function getDashboardLttpSubPageMeta(rawSub) {
   const key = Array.isArray(rawSub) ? rawSub[0] : rawSub ?? "";
+  if (isLttpCommodityIdParam(key)) {
+    return getLttpItemPageMeta(key);
+  }
   return (
     DASHBOARD_LTTP_SUB_PAGE_META[key] ?? {
       title: "LTTP — Bảng giá",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { startNavigationIntent } from "@/components/navigation/navigationIntentStore";
 import { UnitPathBreadcrumb } from "@/components/common/UnitPathBreadcrumb";
@@ -29,20 +29,14 @@ import { SuperadminChungTuPdfTemplatesPanel } from "@/pages/dashboard/superadmin
 import { SuperadminUsersPanel } from "@/pages/dashboard/superadmin/SuperadminUsersPanel";
 import { AdminAuditLogsPanel } from "@/pages/dashboard/admin/AdminAuditLogsPanel";
 import { cn } from "@/utils/cn";
-import { DASHBOARD_LTTP_SUB_PATHS } from "@/pages/dashboard/dashboardTabMeta";
+import {
+  DASHBOARD_LTTP_SUB_PATHS,
+  LTTP_SUB_ORDER,
+  isLttpCommodityIdParam,
+  resolveLttpDashboardRedirect,
+} from "@/pages/dashboard/lttpDashboardRoutes";
 
 const dashboardCard = "space-y-2 !p-3 sm:!p-4";
-
-const LTTP_SUB_ORDER = [
-  "food-groups",
-  "commodities",
-  "items",
-  "suppliers",
-  "tables",
-  "effective",
-  "newtable",
-  "import",
-];
 
 function dashboardPrimaryRedirectTarget(raw) {
   const isValid = raw && /^[a-z0-9-]+$/.test(raw) && raw.length <= 64;
@@ -219,8 +213,6 @@ export function DashboardLttpIndexRedirect() {
       "food-groups": canManageLttpGroups,
       commodities: canCRead,
       suppliers: canCRead,
-      tables: canPRead,
-      effective: canPRead,
       newtable: canPRead && canPWrite,
       import: canPRead && canPWrite,
     };
@@ -247,6 +239,7 @@ export function DashboardLttpIndexRedirect() {
 
 export function DashboardLttpTabPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const rawSub = params?.lttpSub;
   const lttpSub = Array.isArray(rawSub) ? rawSub[0] : rawSub;
   const router = useRouter();
@@ -254,9 +247,30 @@ export function DashboardLttpTabPage() {
   routerRef.current = router;
   const user = useCurrentUser();
   const canPickLttpUnit = useHasPermission(PERMISSIONS.UNITS_READ);
-  const subGuardKey = lttpSub ? DASHBOARD_LTTP_SUB_ACCESS_KEY[lttpSub] : null;
+  const isItemRoute = isLttpCommodityIdParam(lttpSub);
+  const legacyRedirect = resolveLttpDashboardRedirect({
+    sub: lttpSub,
+    commodityId: searchParams?.get("commodityId"),
+  });
+  const subGuardKey = isItemRoute
+    ? "dashboard-lttp-item"
+    : lttpSub
+      ? DASHBOARD_LTTP_SUB_ACCESS_KEY[lttpSub]
+      : null;
 
-  useSyncPersistedNavTabFromRoute("dashboard.lttp.sub", DASHBOARD_LTTP_SUB_PATHS, lttpSub);
+  useSyncPersistedNavTabFromRoute(
+    "dashboard.lttp.sub",
+    DASHBOARD_LTTP_SUB_PATHS,
+    isItemRoute || legacyRedirect ? null : lttpSub,
+  );
+
+  useEffect(() => {
+    if (!legacyRedirect) {
+      return;
+    }
+    startNavigationIntent();
+    routerRef.current.replace(legacyRedirect);
+  }, [legacyRedirect]);
 
   const onSubNavigate = useCallback((id, opts) => {
     const path = `/dashboard/lttp/${id}`;
@@ -273,13 +287,18 @@ export function DashboardLttpTabPage() {
     return null;
   }
 
+  if (legacyRedirect) {
+    return <p className="text-xs text-muted-foreground">Đang mở mặt hàng…</p>;
+  }
+
   return (
     <RouteApiGuard routeAccessKey={subGuardKey}>
       <div className="min-w-0">
         <AdminLttpPanel
           user={user}
           allowUnitPick={canPickLttpUnit}
-          routeSub={lttpSub}
+          routeSub={isItemRoute ? null : lttpSub}
+          itemCommodityId={isItemRoute ? Number(lttpSub) : null}
           onSubNavigate={onSubNavigate}
         />
       </div>

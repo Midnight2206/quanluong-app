@@ -8,6 +8,7 @@ const NOTIFICATION_TYPES = Object.freeze({
   STOCK_LOW: "stock.low",
   SLIP_CREATED: "slip.created",
   PRICE_CHANGED: "price.changed",
+  COMMODITY_CHANGED: "commodity.changed",
   BROADCAST: "broadcast",
 });
 

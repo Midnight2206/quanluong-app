@@ -56,6 +56,13 @@ const TYPE_PRESENTATION = Object.freeze({
     icon: "BadgeDollarSign",
     tone: "info",
   }),
+  "commodity.changed": Object.freeze({
+    known: true,
+    groupId: "price",
+    label: "Mặt hàng",
+    icon: "BadgeDollarSign",
+    tone: "info",
+  }),
   broadcast: Object.freeze({
     known: true,
     groupId: "broadcast",

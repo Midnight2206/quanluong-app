@@ -450,7 +450,14 @@ async function assertLttpSupplierIdForCommodity(supplierId, storageUnitId) {
 /**
  * Lưu đối tác mặc định cho một mặt hàng (bảng liên kết, upsert / xóa khi null).
  */
-async function putLttpCommodityDefaultSupplier({ commodityId, lttpSupplierId }, scope, effectiveUnitIds, dataScope) {
+async function putLttpCommodityDefaultSupplier(
+  { commodityId, lttpSupplierId },
+  scope,
+  effectiveUnitIds,
+  dataScope,
+  actor = null,
+  { notifyChange = true } = {},
+) {
   await assertSharedKindWriteAllowed(dataScope);
   const cid = Number(commodityId);
   if (!Number.isInteger(cid) || cid <= 0) {
@@ -477,8 +484,19 @@ async function putLttpCommodityDefaultSupplier({ commodityId, lttpSupplierId }, 
   const storageUnitId = dataScope.storageUnitId;
   const sid = await assertLttpSupplierIdForCommodity(lttpSupplierId, storageUnitId);
   assertLttpPrismaDelegates();
+  const { queueCommodityChangeNotify } = await import("../notifications/notifications.events.js");
+  const notifyDefaultSupplier = () => {
+    if (!notifyChange) return;
+    queueCommodityChangeNotify({
+      storageUnitId,
+      actorUserId: actor?.id ?? null,
+      commodityId: cid,
+      summary: "cập nhật nhà cung cấp mặc định",
+    });
+  };
   if (sid == null) {
     await prisma.lttpCommodityDefaultSupplier.deleteMany({ where: { commodityId: cid } });
+    notifyDefaultSupplier();
     return {
       commodityId: cid,
       lttpSupplierId: null,
@@ -491,6 +509,7 @@ async function putLttpCommodityDefaultSupplier({ commodityId, lttpSupplierId }, 
     update: { lttpSupplierId: sid },
     include: { lttpSupplier: true },
   });
+  notifyDefaultSupplier();
   if (!row.lttpSupplier) {
     return { commodityId: cid, lttpSupplierId: null, lttpSupplier: null };
   }
@@ -574,7 +593,7 @@ async function createCommodity(payload, scope, effectiveUnitIds, dataScope) {
   }
 }
 
-async function patchCommodity(id, payload, scope, effectiveUnitIds, dataScope) {
+async function patchCommodity(id, payload, scope, effectiveUnitIds, dataScope, actor = null) {
   await assertSharedKindWriteAllowed(dataScope);
   const existing = await getCommodityById(id, scope, effectiveUnitIds, dataScope);
   const data = {};
@@ -623,7 +642,15 @@ async function patchCommodity(id, payload, scope, effectiveUnitIds, dataScope) {
       data,
       include: commodityInclude,
     });
-    return mapCommodity(row);
+    const mapped = mapCommodity(row);
+    const { queueCommodityChangeNotify } = await import("../notifications/notifications.events.js");
+    queueCommodityChangeNotify({
+      storageUnitId: dataScope.storageUnitId,
+      actorUserId: actor?.id ?? null,
+      commodityId: mapped.id,
+      summary: "cập nhật thuộc tính",
+    });
+    return mapped;
   } catch (error) {
     if (error.code === "P2002") {
       throw new AppError({

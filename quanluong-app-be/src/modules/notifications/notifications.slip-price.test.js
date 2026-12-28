@@ -6,7 +6,7 @@ process.env.JWT_ACCESS_SECRET ||= "test-secret-test-secret-test-secret";
 process.env.SESSION_SECRET ||= "test-session-test-session-test-session";
 
 const { createMemoryDb } = await import("./notifications.memory-db.js");
-const { notifyLevel2SlipCreated, notifyPriceChanged } = await import("./notifications.events.js");
+const { notifyLevel2SlipCreated, notifyPriceChanged, notifyCommodityChanged } = await import("./notifications.events.js");
 
 function user(id, unitId, typeName) {
   return {
@@ -77,6 +77,29 @@ test("level-1 price change notifies level-1 admins once per item", async () => {
   );
   assert.equal(created.length, 2);
   assert.equal(db.state.notifications.every((row) => row.recipientUserId === 8), true);
-  assert.match(created[0].href, /commodityId=7/);
+  assert.equal(created[0].href, "/dashboard/lttp/7");
+  assert.equal(created[1].href, "/dashboard/lttp/8");
+});
+
+test("commodity attribute updates notify level-1 admins with item detail href", async () => {
+  const db = createMemoryDb({
+    users: [user(8, 1, "admin"), user(9, 1, "user")],
+  });
+  db.lttpCommodity = {
+    findUnique: async ({ where }) => ({ id: where.id, code: "GAO", name: "Gạo" }),
+  };
+  const created = await notifyCommodityChanged(
+    {
+      storageUnitId: 1,
+      actorUserId: 9,
+      commodityId: 7,
+      summary: "đổi tên",
+    },
+    db,
+  );
+  assert.equal(created.length, 1);
+  assert.equal(db.state.notifications[0].recipientUserId, 8);
+  assert.equal(created[0].href, "/dashboard/lttp/7");
+  assert.equal(db.state.notifications[0].type, "commodity.changed");
 });
 

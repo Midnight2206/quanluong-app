@@ -191,6 +191,7 @@ async function putLttpCommodityDefaultSupplierController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   return respondSuccess(res, {
     message: "Đã cập nhật đối tác mặc định theo mặt hàng",
@@ -271,6 +272,7 @@ async function patchCommodityController(req, res) {
     req.unitScope,
     req.effectiveUnitIds,
     req.dataScope,
+    req.user,
   );
   return respondSuccess(res, {
     message: "Đã cập nhật mặt hàng",
