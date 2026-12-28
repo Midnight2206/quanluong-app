@@ -44,6 +44,7 @@ function mapCurrentUser(user, { unitPath } = {}) {
           id: user.unit.id,
           name: user.unit.name,
           description: user.unit.description,
+          depth: user.unit.depth,
         }
       : null,
     assignedUnit: user.assignedUnit
