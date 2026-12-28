@@ -20,6 +20,7 @@ import {
 const PREFERENCE_DRAFT_TYPES = new Set([
   "lich-su-filters",
   "ordering-filters",
+  "lttp-newtable-filters",
   "supplier-order",
   "supplier-ledger",
   "kitchen-shell",

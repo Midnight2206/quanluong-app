@@ -53,9 +53,11 @@ import { formatVnd } from "@/utils/formatVnd";
 import { LttpItemManagePanel } from "./LttpItemManagePanel";
 import {
   NEWTABLE_FILTER_DEBOUNCE_MS,
+  NEWTABLE_FILTER_DRAFT_TYPE,
   applyNewtableFilterChange,
   hasNewtableFilter,
   matchNewtableRow,
+  normalizeNewtableFilters,
 } from "./lttpNewtableFilters";
 import { LttpAiAutoAcceptCard } from "./LttpAiAutoAcceptCard";
 import { LttpWarehouseBuyerCard } from "./LttpWarehouseBuyerCard";
@@ -381,6 +383,84 @@ export function AdminLttpPanel({
     setPtFilterName(next.name);
     setPtFilterCode(next.code);
   }
+  const {
+    draft: storedNewtableFilters,
+    setDraftPayload: persistNewtableFilterDraft,
+    ready: newtableFiltersPersistReady,
+  } = useDraftPersist({
+    draftType: NEWTABLE_FILTER_DRAFT_TYPE,
+    unitId: selectedUnitId,
+    enabled: selectedUnitId != null && canPWrite && !groupsOnly,
+  });
+  const newtableFiltersHydrateKey = useRef(null);
+  const newtableFiltersReadyRef = useRef(false);
+
+  useLayoutEffect(() => {
+    newtableFiltersReadyRef.current = false;
+    if (groupsOnly || selectedUnitId == null || !canPWrite || !newtableFiltersPersistReady) {
+      newtableFiltersHydrateKey.current = null;
+      return;
+    }
+    const storedScope = storedNewtableFilters?.scopeId ?? storedNewtableFilters?.unitId;
+    if (
+      storedNewtableFilters &&
+      storedScope != null &&
+      String(storedScope) !== String(selectedUnitId)
+    ) {
+      return;
+    }
+    const k = String(selectedUnitId);
+    if (newtableFiltersHydrateKey.current === k) {
+      newtableFiltersReadyRef.current = true;
+      return;
+    }
+    newtableFiltersHydrateKey.current = k;
+    const next = normalizeNewtableFilters(storedNewtableFilters);
+    setPtFilterGroup(next.groupId);
+    setPtFilterSupplier(next.supplierId);
+    setPtFilterName(next.name);
+    setPtFilterCode(next.code);
+    setPtAppliedName(next.name);
+    setPtAppliedCode(next.code);
+    newtableFiltersReadyRef.current = true;
+  }, [
+    selectedUnitId,
+    newtableFiltersPersistReady,
+    storedNewtableFilters,
+    groupsOnly,
+    canPWrite,
+  ]);
+
+  useEffect(() => {
+    if (
+      !newtableFiltersReadyRef.current ||
+      !newtableFiltersPersistReady ||
+      selectedUnitId == null ||
+      groupsOnly ||
+      !canPWrite ||
+      newtableFiltersHydrateKey.current !== String(selectedUnitId)
+    ) {
+      return;
+    }
+    persistNewtableFilterDraft(
+      normalizeNewtableFilters({
+        groupId: ptFilterGroup,
+        supplierId: ptFilterSupplier,
+        name: ptFilterName,
+        code: ptFilterCode,
+      }),
+    );
+  }, [
+    selectedUnitId,
+    ptFilterGroup,
+    ptFilterSupplier,
+    ptFilterName,
+    ptFilterCode,
+    newtableFiltersPersistReady,
+    persistNewtableFilterDraft,
+    groupsOnly,
+    canPWrite,
+  ]);
   const [importChanges, setImportChanges] = useState(null);
   const [importChangesOpen, setImportChangesOpen] = useState(false);
   const [historyCommodityId, setHistoryCommodityId] = useState(null);
@@ -1572,56 +1652,58 @@ export function AdminLttpPanel({
               {sub === "newtable" && canPWrite ? (
                 <form data-local-commit-form="true" onSubmit={onSavePriceTable} className="space-y-3">
                   <search className="flex flex-wrap items-end gap-2">
-                    <label className="text-xs" htmlFor="lttp-newtable-group">
-                      Nhóm
-                      <select
-                        id="lttp-newtable-group"
-                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                        value={ptFilterGroup}
-                        onChange={(e) => patchPtFilter("groupId", e.target.value)}
-                      >
-                        <option value="">Tất cả</option>
-                        {foodGroups.map((g) => (
-                          <option key={g.id} value={g.id}>{g.name}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="text-xs" htmlFor="lttp-newtable-supplier">
-                      Đối tác mặc định
-                      <select
-                        id="lttp-newtable-supplier"
-                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                        value={ptFilterSupplier}
-                        onChange={(e) => patchPtFilter("supplierId", e.target.value)}
-                      >
-                        <option value="">Tất cả</option>
-                        {suppliers.map((s) => (
-                          <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="text-xs" htmlFor="lttp-newtable-name">
-                      Tên
-                      <input
-                        id="lttp-newtable-name"
-                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                        value={ptFilterName}
-                        autoComplete="off"
-                        onChange={(e) => patchPtFilter("name", e.target.value)}
-                      />
-                    </label>
-                    <label className="text-xs" htmlFor="lttp-newtable-code">
-                      Mã
-                      <input
-                        id="lttp-newtable-code"
-                        className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
-                        value={ptFilterCode}
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        onChange={(e) => patchPtFilter("code", e.target.value)}
-                      />
-                    </label>
+                    <div className="contents" data-ui-preference="true">
+                      <label className="text-xs" htmlFor="lttp-newtable-group">
+                        Nhóm
+                        <select
+                          id="lttp-newtable-group"
+                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                          value={ptFilterGroup}
+                          onChange={(e) => patchPtFilter("groupId", e.target.value)}
+                        >
+                          <option value="">Tất cả</option>
+                          {foodGroups.map((g) => (
+                            <option key={g.id} value={g.id}>{g.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-xs" htmlFor="lttp-newtable-supplier">
+                        Đối tác mặc định
+                        <select
+                          id="lttp-newtable-supplier"
+                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                          value={ptFilterSupplier}
+                          onChange={(e) => patchPtFilter("supplierId", e.target.value)}
+                        >
+                          <option value="">Tất cả</option>
+                          {suppliers.map((s) => (
+                            <option key={s.id} value={s.id}>{s.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-xs" htmlFor="lttp-newtable-name">
+                        Tên
+                        <input
+                          id="lttp-newtable-name"
+                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                          value={ptFilterName}
+                          autoComplete="off"
+                          onChange={(e) => patchPtFilter("name", e.target.value)}
+                        />
+                      </label>
+                      <label className="text-xs" htmlFor="lttp-newtable-code">
+                        Mã
+                        <input
+                          id="lttp-newtable-code"
+                          className={cn(inputClass, "mt-0.5 block max-lg:min-h-11 max-lg:text-base")}
+                          value={ptFilterCode}
+                          autoComplete="off"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          onChange={(e) => patchPtFilter("code", e.target.value)}
+                        />
+                      </label>
+                    </div>
                     <label className="text-xs">
                       Ngày áp dụng
                       <input type="date" className={cn(inputClass, "mt-0.5 block")} value={ptDate} onChange={(e) => setPtDate(e.target.value)} />
