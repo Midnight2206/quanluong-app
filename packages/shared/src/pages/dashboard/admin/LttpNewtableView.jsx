@@ -7,7 +7,7 @@ import { formatVnd } from "@/utils/formatVnd";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
 import { LttpCommodityNameLink } from "./LttpCommodityNameLink";
 import { canSeeLttpPartnerPrice } from "./lttpNewtableFilters";
-import { buildNewtableViewRows, newtableViewPriceColumns } from "./lttpNewtableView";
+import { buildNewtableViewRows, newtableViewPriceColumns } from "./lttpNewtableViewHelpers";
 
 export function LttpNewtableView({
   user = null,
