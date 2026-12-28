@@ -58,8 +58,6 @@ import {
   normalizeNewtableFilters,
 } from "./lttpNewtableFilters";
 import { defaultNewtableViewDate } from "./lttpNewtableViewHelpers";
-import { LttpAiAutoAcceptCard } from "./LttpAiAutoAcceptCard";
-import { LttpWarehouseBuyerCard } from "./LttpWarehouseBuyerCard";
 import { fieldClassSm as inputClass } from "@/utils/fieldClass";
 
 /** Tham chiếu cố định khi RTK Query chưa có `data` / bị skip — tránh `useEffect(..., [data])` lặp vô hạn. */
@@ -108,8 +106,6 @@ export function AdminLttpPanel({
   const canPRead = useHasPermission(P.P_READ);
   const canPWrite = useHasPermission(P.P_WRITE);
   const canGRead = useHasPermission(P.G_READ);
-  const canIssueSlipWrite = useHasPermission(PERMISSIONS.LTTP_ISSUE_SLIPS_WRITE);
-
   const { data: foodGroupsData } = useGetLttpFoodGroupsQuery(undefined, {
     skip: !canGRead,
   });
@@ -176,11 +172,11 @@ export function AdminLttpPanel({
   const [effectiveDate, setEffectiveDate] = useState(() => localYmd());
 
   const { data: commoditiesData, isLoading: cLoad } = useGetLttpCommoditiesQuery(selectedUnitId, {
-    skip: !selectedUnitId || !canCRead,
+    skip: !selectedUnitId || (!canCRead && !canPRead),
   });
   const commodities = commoditiesData ?? RTK_EMPTY_ARRAY;
   const { data: suppliersData, isLoading: supLoad } = useGetLttpSuppliersQuery(selectedUnitId, {
-    skip: !selectedUnitId || !canCRead,
+    skip: !selectedUnitId || (!canCRead && !canPRead),
   });
   const suppliers = suppliersData ?? RTK_EMPTY_ARRAY;
   const { data: priceTablesData, isLoading: tLoad } = useGetLttpPriceTablesQuery(
@@ -366,7 +362,7 @@ export function AdminLttpPanel({
 
   useLayoutEffect(() => {
     newtableFiltersReadyRef.current = false;
-    if (groupsOnly || selectedUnitId == null || !canPWrite || !newtableFiltersPersistReady) {
+    if (groupsOnly || selectedUnitId == null || !canPRead || !newtableFiltersPersistReady) {
       newtableFiltersHydrateKey.current = null;
       return;
     }
@@ -397,7 +393,7 @@ export function AdminLttpPanel({
     newtableFiltersPersistReady,
     storedNewtableFilters,
     groupsOnly,
-    canPWrite,
+    canPRead,
   ]);
 
   useEffect(() => {
@@ -406,7 +402,7 @@ export function AdminLttpPanel({
       !newtableFiltersPersistReady ||
       selectedUnitId == null ||
       groupsOnly ||
-      !canPWrite ||
+      !canPRead ||
       newtableFiltersHydrateKey.current !== String(selectedUnitId)
     ) {
       return;
@@ -428,7 +424,7 @@ export function AdminLttpPanel({
     newtableFiltersPersistReady,
     persistNewtableFilterDraft,
     groupsOnly,
-    canPWrite,
+    canPRead,
   ]);
   const [importChanges, setImportChanges] = useState(null);
   const [importChangesOpen, setImportChangesOpen] = useState(false);
@@ -875,9 +871,8 @@ export function AdminLttpPanel({
     () =>
       [
         { id: "food-groups", label: "Nhóm LTTP", show: canManageLttpGroups },
-        { id: "commodities", label: "Mặt hàng", show: canCRead && !groupsOnly },
+        { id: "commodities", label: "Mặt hàng", show: (canCRead || (canPRead && canPWrite)) && !groupsOnly },
         { id: "suppliers", label: "Đối tác cung cấp", show: canCRead && !groupsOnly },
-        { id: "newtable", label: "Cập nhật bảng giá", show: canPRead && canPWrite && !groupsOnly },
         { id: "import", label: "Nhập Excel", show: canPRead && canPWrite && !groupsOnly },
       ].filter((x) => x.show),
     [canManageLttpGroups, canCRead, canPRead, canPWrite, groupsOnly],
@@ -1066,147 +1061,33 @@ export function AdminLttpPanel({
                 </div>
               ) : null}
 
-              {!showingItem && sub === "commodities" && canCRead ? (
-                <div className="space-y-3">
-                  {canIssueSlipWrite && selectedUnitId != null ? (
-                    <>
-                      <LttpWarehouseBuyerCard unitId={selectedUnitId} unitLabel={selectedUnitLabel} />
-                      <LttpAiAutoAcceptCard unitId={selectedUnitId} unitLabel={selectedUnitLabel} />
-                    </>
-                  ) : null}
-                  <p className="text-[11px] leading-snug text-muted-foreground">
-                    Mặt hàng LTTP dùng chung kho đơn vị cấp 1 trong nhánh; đơn vị cấp 2 chỉ xem. Đối tác
-                    mặc định (phiếu xuất) cấu hình từng dòng; chọn xong lưu ngay.
-                  </p>
-                  {canCWrite ? (
-                    <form data-local-commit-form="true"
-                      onSubmit={onAddCommodity}
-                      className="flex flex-wrap items-end gap-2 rounded-lg border border-border/70 bg-card p-2"
-                    >
-                      <label className="min-w-[8ch]">
-                        <span className="text-[10px] text-muted-foreground">Mã</span>
-                        <input className={inputClass} value={newCode} onChange={(e) => setNewCode(e.target.value)} />
-                      </label>
-                      <label className="min-w-[10rem] flex-1">
-                        <span className="text-[10px] text-muted-foreground">Tên</span>
-                        <input className={inputClass} value={newName} onChange={(e) => setNewName(e.target.value)} />
-                      </label>
-                      <label className="w-20">
-                        <span className="text-[10px] text-muted-foreground">ĐVT</span>
-                        <input className={inputClass} value={newDvt} onChange={(e) => setNewDvt(e.target.value)} />
-                      </label>
-                      <label className="min-w-[9rem]">
-                        <span className="text-[10px] text-muted-foreground">Nhóm LTTP</span>
-                        <select
-                          className={cn(inputClass, "py-1.5")}
-                          value={newGroupId}
-                          onChange={(e) => setNewGroupId(e.target.value)}
-                          disabled={!canGRead}
-                        >
-                          <option value="">Khác (mặc định)</option>
-                          {foodGroups.map((g) => (
-                            <option key={g.id} value={String(g.id)}>
-                              {g.name} ({g.code})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="w-28">
-                        <span className="text-[10px] text-muted-foreground">Tỉ lệ QĐ</span>
-                        <input
-                          className={cn(inputClass, newGroupCode === OTHER_CODE && "opacity-50")}
-                          value={newConv}
-                          onChange={(e) => setNewConv(e.target.value)}
-                          disabled={newGroupCode === OTHER_CODE}
-                          placeholder={newGroupCode === OTHER_CODE ? "—" : "bắt buộc"}
-                        />
-                      </label>
-                      <Button type="submit" className="h-8 gap-1 text-xs">
-                        <Plus className="size-3.5" aria-hidden />
-                        Thêm
-                      </Button>
-                    </form>
-                  ) : null}
-                  {cLoad ? <p className="text-xs text-muted-foreground">Đang tải…</p> : null}
-                  <StickyResponsiveTable stickyLevel={1} className="border-border/60">
-                    <table className="w-full min-w-[880px] border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-border bg-secondary/40 text-[10px] uppercase text-muted-foreground">
-                          <th className="px-2 py-1.5">Mã</th>
-                          <th className="px-2 py-1.5">Tên</th>
-                          <th className="px-2 py-1.5">ĐVT</th>
-                          <th className="px-2 py-1.5">Nhóm</th>
-                          <th className="px-2 py-1.5">Tỉ lệ QĐ</th>
-                          <th className="px-2 py-1.5">Đối tác mặc định</th>
-                          <th className="px-2 py-1.5">HT</th>
-                          <th className="px-2 py-1.5 text-right">Thao tác</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {commodities.map((c) => (
-                          <tr key={c.id} className="border-b border-border/50">
-                            <td className="px-2 py-1 font-mono text-[10px]">{c.code}</td>
-                            <td className="px-2 py-1">
-                              <LttpCommodityNameLink id={c.id} name={c.name} />
-                            </td>
-                            <td className="px-2 py-1">{c.measureUnit}</td>
-                            <td className="px-2 py-1 text-muted-foreground">
-                              {c.group?.name ?? "—"}
-                              {c.group?.code ? (
-                                <span className="ml-1 font-mono text-[10px]">({c.group.code})</span>
-                              ) : null}
-                            </td>
-                            <td className="px-2 py-1 tabular-nums">{c.conversionRate ?? "—"}</td>
-                            <td className="min-w-[10rem] px-1 py-1">
-                              {canCWrite ? (
-                                <select
-                                  className={cn(inputClass, "py-1.5 text-[10px]")}
-                                  value={c.defaultLttpSupplier?.id != null ? String(c.defaultLttpSupplier.id) : ""}
-                                  onChange={async (e) => {
-                                    const v = e.target.value;
-                                    try {
-                                      await putLttpCommodityDefault({
-                                        id: c.id,
-                                        lttpSupplierId: v === "" ? null : Number(v),
-                                      }).unwrap();
-                                      notifySuccess("Đã cập nhật đối tác mặc định cho mặt hàng.");
-                                    } catch (err) {
-                                      notifyError(err?.data?.message || "Không lưu được.");
-                                    }
-                                  }}
-                                >
-                                  <option value="">—</option>
-                                  {suppliers.map((s) => (
-                                    <option key={s.id} value={String(s.id)}>
-                                      {s.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <span className="text-[10px] text-muted-foreground" title={c.defaultLttpSupplier?.name ?? ""}>
-                                  {c.defaultLttpSupplier?.name ?? "—"}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-2 py-1">{c.isActive ? "✓" : "—"}</td>
-                            <td className="px-2 py-1 text-right">
-                              {canCWrite ? (
-                                <div className="flex justify-end gap-1">
-                                  <IconButton label="Sửa" variant="surface" onClick={() => openEdit(c)}>
-                                    <Pencil aria-hidden />
-                                  </IconButton>
-                                  <IconButton label="Xóa" variant="danger" onClick={() => onDeleteCommodity(c)}>
-                                    <Trash2 aria-hidden />
-                                  </IconButton>
-                                </div>
-                              ) : null}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </StickyResponsiveTable>
-                </div>
+              {!showingItem && sub === "commodities" && canPRead ? (
+                <LttpNewtableView
+                  user={user}
+                  foodGroups={foodGroups}
+                  suppliers={suppliers}
+                  commodities={commodities}
+                  filterGroup={ptFilterGroup}
+                  filterSupplier={ptFilterSupplier}
+                  filterName={ptFilterName}
+                  filterCode={ptFilterCode}
+                  appliedFilters={ptAppliedFilters}
+                  onFilterChange={patchPtFilter}
+                  viewDate={ptDate}
+                  onViewDateChange={(next) => {
+                    if (next) {
+                      setPtDate(next);
+                    }
+                  }}
+                  items={applyDateEffectiveData?.items || []}
+                  loading={applyDatePriceLoad || cLoad}
+                />
+              ) : null}
+
+              {!showingItem && sub === "commodities" && !canPRead ? (
+                <p className="text-xs text-muted-foreground">
+                  Bạn không có quyền xem bảng giá lương thực thực phẩm. Liên hệ quản trị để được gán quyền lttp.*
+                </p>
               ) : null}
 
               {!showingItem && sub === "suppliers" && canCRead ? (
@@ -1436,29 +1317,6 @@ export function AdminLttpPanel({
                     </table>
                   </StickyResponsiveTable>
                 </div>
-              ) : null}
-
-              {!showingItem && sub === "newtable" && canPWrite ? (
-                <LttpNewtableView
-                  user={user}
-                  foodGroups={foodGroups}
-                  suppliers={suppliers}
-                  commodities={commodities}
-                  filterGroup={ptFilterGroup}
-                  filterSupplier={ptFilterSupplier}
-                  filterName={ptFilterName}
-                  filterCode={ptFilterCode}
-                  appliedFilters={ptAppliedFilters}
-                  onFilterChange={patchPtFilter}
-                  viewDate={ptDate}
-                  onViewDateChange={(next) => {
-                    if (next) {
-                      setPtDate(next);
-                    }
-                  }}
-                  items={applyDateEffectiveData?.items || []}
-                  loading={applyDatePriceLoad}
-                />
               ) : null}
 
               {!showingItem && sub === "import" && canPWrite ? (

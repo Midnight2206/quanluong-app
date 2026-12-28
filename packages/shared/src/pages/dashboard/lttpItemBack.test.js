@@ -10,15 +10,15 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-test("direct open without in-app history falls back to newtable", () => {
-  assert.equal(LTTP_ITEM_BACK_FALLBACK, "/dashboard/lttp/newtable");
+test("direct open without in-app history falls back to commodities", () => {
+  assert.equal(LTTP_ITEM_BACK_FALLBACK, "/dashboard/lttp/commodities");
   assert.deepEqual(
     resolveLttpItemBack({
       historyLength: 1,
       referrer: "",
       currentOrigin: "https://quanluong.example",
     }),
-    { action: "fallback", href: "/dashboard/lttp/newtable" },
+    { action: "fallback", href: "/dashboard/lttp/commodities" },
   );
   assert.deepEqual(
     resolveLttpItemBack({
@@ -26,15 +26,15 @@ test("direct open without in-app history falls back to newtable", () => {
       referrer: "https://google.com/search",
       currentOrigin: "https://quanluong.example",
     }),
-    { action: "fallback", href: "/dashboard/lttp/newtable" },
+    { action: "fallback", href: "/dashboard/lttp/commodities" },
   );
 });
 
-test("in-app history uses back so newtable, commodities, or thong-bao can return", () => {
+test("in-app history uses back so commodities or thong-bao can return", () => {
   assert.deepEqual(
     resolveLttpItemBack({
       historyLength: 3,
-      referrer: "https://quanluong.example/dashboard/lttp/newtable",
+      referrer: "https://quanluong.example/dashboard/lttp/commodities",
       currentOrigin: "https://quanluong.example",
     }),
     { action: "back" },

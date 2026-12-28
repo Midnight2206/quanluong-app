@@ -56,6 +56,11 @@ const nextConfig = {
         destination: "/lttp-nhap-xuat",
         permanent: true,
       },
+      {
+        source: "/dashboard/lttp/newtable",
+        destination: "/dashboard/lttp/commodities",
+        permanent: true,
+      },
       { source: "/ncc", destination: "/", permanent: false },
       { source: "/ncc/dat-hang", destination: "/ncc-dathang", permanent: false },
       { source: "/ncc/so-cong-no", destination: "/ncc-congno", permanent: false },

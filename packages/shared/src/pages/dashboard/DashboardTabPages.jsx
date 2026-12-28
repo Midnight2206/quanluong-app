@@ -211,9 +211,8 @@ export function DashboardLttpIndexRedirect() {
   const allowedSubIds = useMemo(() => {
     const show = {
       "food-groups": canManageLttpGroups,
-      commodities: canCRead,
+      commodities: canCRead || (canPRead && canPWrite),
       suppliers: canCRead,
-      newtable: canPRead && canPWrite,
       import: canPRead && canPWrite,
     };
     return LTTP_SUB_ORDER.filter((id) => show[id]);

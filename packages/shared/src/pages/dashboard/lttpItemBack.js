@@ -1,9 +1,9 @@
-export const LTTP_ITEM_BACK_FALLBACK = "/dashboard/lttp/newtable";
+export const LTTP_ITEM_BACK_FALLBACK = "/dashboard/lttp/commodities";
 
 function referrerIsSameOrigin(referrer, currentOrigin) {
   // SPA client navigations keep the original document.referrer, which is often empty.
-  // Empty + history.length > 1 is treated as in-app so Quay lại can return to newtable,
-  // commodities, or thong-bao. Direct new-tab opens usually have history.length === 1.
+  // Empty + history.length > 1 is treated as in-app so Quay lại can return to
+  // commodities or thong-bao. Direct new-tab opens usually have history.length === 1.
   if (!referrer) {
     return true;
   }
@@ -16,7 +16,7 @@ function referrerIsSameOrigin(referrer, currentOrigin) {
 
 /**
  * History back when the item page was opened from inside the app.
- * Direct opens (no in-app history, or an external referrer) fall back to newtable.
+ * Direct opens (no in-app history, or an external referrer) fall back to commodities.
  */
 export function resolveLttpItemBack({
   historyLength = 0,
