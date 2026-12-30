@@ -193,6 +193,7 @@ model User {
   priceHistoryChanges   LttpCommodityPriceHistory[] @relation("PriceHistoryChangedBy")
   userUnitTerms         UserUnitTerm[]
   nvqlTerms             NvqlTerm[]
+  storekeeperTerms      LttpWarehouseStorekeeperTerm[] @relation("LttpWarehouseStorekeeperTermUser")
 
   @@index([typeId])
   @@index([unitId])
@@ -682,6 +683,7 @@ model Unit {
   lttpRecipientDefaultUser   LttpRecipientUnitDefaultUser? @relation("LttpRecipientDefaultRecipientUnit")
   userUnitTerms              UserUnitTerm[]
   nvqlTerms                  NvqlTerm[]
+  storekeeperTerms           LttpWarehouseStorekeeperTerm[] @relation("LttpWarehouseStorekeeperTermUnit")
   unitEntityForksSource  UnitEntityFork[] @relation("UnitEntityForkSource")
   unitEntityForksTarget  UnitEntityFork[] @relation("UnitEntityForkTarget")
   dataPolicyPeriods      UnitDataPolicyPeriod[]
@@ -1266,6 +1268,23 @@ model NvqlTerm {
   updatedAt DateTime  @updatedAt
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   unit      Unit      @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([unitId, startDate])
+  @@index([userId, startDate])
+}
+
+/// Thủ kho đơn vị cấp 1 theo tháng. startDate/endDate là ngày 01; endDate null = đang giữ.
+/// Chức danh gán thêm, không đổi type của user. Mỗi đơn vị cấp 1 tối đa 1 thủ kho tại mỗi tháng.
+model LttpWarehouseStorekeeperTerm {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  unitId    Int
+  startDate DateTime  @db.Date
+  endDate   DateTime? @db.Date
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation("LttpWarehouseStorekeeperTermUser", fields: [userId], references: [id], onDelete: Cascade)
+  unit      Unit      @relation("LttpWarehouseStorekeeperTermUnit", fields: [unitId], references: [id], onDelete: Restrict)
 
   @@index([unitId, startDate])
   @@index([userId, startDate])

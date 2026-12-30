@@ -39,6 +39,14 @@ test("level-2 user editor can assign NVQL and month transfer", () => {
   assert.match(source, /NVQL từ/);
 });
 
+test("profile editor covers every user type in scope, including admin and supplier", () => {
+  assert.match(source, /canEditUserProfile/);
+  assert.match(source, /rankFull/);
+  assert.match(source, /rankAbbr/);
+  assert.match(source, /donViCapTren/);
+  assert.match(source, /lttp_supplier/);
+});
+
 test("declares unitId state before deriving selected unit depth", () => {
   const stateDeclaration = source.indexOf("const [unitId, setUnitId] = useState");
   const derivedDepth = source.indexOf("const selectedUnitDepth = useMemo");

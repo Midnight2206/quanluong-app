@@ -115,6 +115,22 @@ test("merge signatures: linked approver uses live rankFull only (dynamic)", () =
   assert.equal(sig.nguoi_duyet, "Thiếu tá Trần Khánh");
 });
 
+test("merge signatures: assigned storekeeper uses Profile name over static fallback", () => {
+  const assigned = mergeIssueSlipSignatures(
+    { signerStorekeeper: "Tên tĩnh cũ", recipientDisplayName: "R" },
+    { slots: [{ key: "thu_kho", source: "static", static_name: "Thủ kho ĐV" }] },
+    { storekeeperAssigned: true, resolvedStorekeeperName: "Th/tá Kho A" },
+  );
+  assert.equal(assigned.thu_kho, "Th/tá Kho A");
+
+  const fallback = mergeIssueSlipSignatures(
+    { signerStorekeeper: "", recipientDisplayName: "R" },
+    { slots: [{ key: "thu_kho", source: "static", static_name: "Thủ kho ĐV" }] },
+    { storekeeperAssigned: false },
+  );
+  assert.equal(fallback.thu_kho, "Thủ kho ĐV");
+});
+
 test("merge signatures: linked but empty live name does not fall back to abbr", () => {
   const sig = mergeIssueSlipSignatures(
     { signerApprover: "Th/tá X", recipientDisplayName: "R" },

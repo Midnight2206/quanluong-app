@@ -73,6 +73,8 @@ import {
   putAiAutoAcceptController,
   getWarehouseBuyerController,
   putWarehouseBuyerController,
+  getWarehouseStorekeeperController,
+  putWarehouseStorekeeperController,
   rewriteWarehouseBuyerController,
   resolveIssueSlipLineController,
   resyncIssueSlipPricesController,
@@ -144,6 +146,8 @@ import {
   warehouseBuyerQuerySchema,
   putWarehouseBuyerBodySchema,
   rewriteWarehouseBuyerBodySchema,
+  warehouseStorekeeperQuerySchema,
+  putWarehouseStorekeeperBodySchema,
   recipientDefaultByUnitQuerySchema,
   updateIssueSlipBodySchema,
   upsertIssueFormDefaultsBodySchema,
@@ -525,6 +529,22 @@ lttpRouter.put(
   unitDataScopeMiddleware({ dataKind: LTTP_COMM }),
   permissionMiddleware([routePermissions.putWarehouseBuyer]),
   asyncHandler(putWarehouseBuyerController),
+);
+
+lttpRouter.get(
+  "/warehouse-storekeeper",
+  validateRequest({ query: warehouseStorekeeperQuerySchema }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM }),
+  permissionMiddleware([routePermissions.getWarehouseStorekeeper]),
+  asyncHandler(getWarehouseStorekeeperController),
+);
+
+lttpRouter.put(
+  "/warehouse-storekeeper",
+  validateRequest({ body: putWarehouseStorekeeperBodySchema }),
+  unitDataScopeMiddleware({ dataKind: LTTP_COMM }),
+  permissionMiddleware([routePermissions.putWarehouseStorekeeper]),
+  asyncHandler(putWarehouseStorekeeperController),
 );
 
 lttpRouter.post(

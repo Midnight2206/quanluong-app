@@ -6,9 +6,13 @@ const userProfileSchema = z.object({
   avatarUrl: z.string().url().optional().nullable(),
   description: z.string().max(2000).optional().nullable(),
   jobTitle: z.string().max(255).optional().nullable(),
-  rank: z.string().max(255).optional().nullable(),
+  rankFull: z.string().max(128).optional().nullable(),
+  rankAbbr: z.string().max(32).optional().nullable(),
+  department: z.string().max(255).optional().nullable(),
   phoneNumber: z.string().max(30).optional().nullable(),
   address: z.string().max(2000).optional().nullable(),
+  donViCapTren: z.string().max(255).optional().nullable(),
+  donVi: z.string().max(255).optional().nullable(),
 });
 
 const createUserBodySchema = z.object({

@@ -28,6 +28,7 @@ import {
   useGetLttpEffectivePricesQuery,
   useGetLttpIssueFormDefaultsQuery,
   useGetLttpIssueSlipSignatureSettingsQuery,
+  useGetLttpWarehouseStorekeeperQuery,
   useGetLttpNextIssueSlipSerialQuery,
   useGetLttpRecipientUsersQuery,
   useGetLttpReceivingDefaultRecipientQuery,
@@ -679,6 +680,14 @@ export function LttpPhieuXuatTab({
     useGetLttpIssueSlipSignatureSettingsQuery(selectedUnitId, {
       skip: !selectedUnitId || isEditMode,
     });
+  const { data: storekeeperPayload } = useGetLttpWarehouseStorekeeperQuery(
+    selectedUnitId,
+    issueDate,
+    { skip: !selectedUnitId || !issueDate },
+  );
+  const storekeeperAssigned = Boolean(storekeeperPayload?.assigned);
+  const storekeeperLiveName =
+    storekeeperPayload?.signatureName || storekeeperPayload?.name || "";
 
   useEffect(() => {
     if (isEditMode || selectedUnitId == null || !signatureSettingsPayload) return;
@@ -691,13 +700,18 @@ export function LttpPhieuXuatTab({
         .map((s) => [s.key, String(s.static_name).trim()]),
     );
     // Người viết / người nhận cố định — không seed từ settings static.
-    if (staticByKey.thu_kho) {
+    if (!storekeeperAssigned && staticByKey.thu_kho) {
       setSignerStorekeeper((prev) => prev || staticByKey.thu_kho);
     }
     if (staticByKey.nguoi_duyet) {
       setSignerApprover((prev) => prev || staticByKey.nguoi_duyet);
     }
-  }, [isEditMode, selectedUnitId, signatureSettingsPayload]);
+  }, [isEditMode, selectedUnitId, signatureSettingsPayload, storekeeperAssigned]);
+
+  useEffect(() => {
+    if (!storekeeperAssigned || !storekeeperLiveName) return;
+    setSignerStorekeeper(storekeeperLiveName);
+  }, [storekeeperAssigned, storekeeperLiveName]);
 
   const { data: nextSerialPayload, refetch: refetchNextSerial } =
     useGetLttpNextIssueSlipSerialQuery(
@@ -1925,10 +1939,15 @@ export function LttpPhieuXuatTab({
           <label className="text-[10px] text-muted-foreground">
             Thủ kho (ký)
             <input
-              className={cn(inputClass, "mt-0.5")}
-              value={signerStorekeeper}
+              className={cn(
+                inputClass,
+                "mt-0.5",
+                storekeeperAssigned && "cursor-not-allowed bg-muted/40 text-muted-foreground",
+              )}
+              value={storekeeperAssigned ? storekeeperLiveName || signerStorekeeper : signerStorekeeper}
               onChange={(e) => setSignerStorekeeper(e.target.value)}
-              disabled={!canWrite}
+              disabled={!canWrite || storekeeperAssigned}
+              readOnly={storekeeperAssigned}
             />
           </label>
           <label className="text-[10px] text-muted-foreground">

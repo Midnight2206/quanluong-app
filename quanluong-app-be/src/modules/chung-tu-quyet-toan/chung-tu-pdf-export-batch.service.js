@@ -34,6 +34,11 @@ import {
   buildExportSummaryFromContext,
   sumFolderTongTien,
 } from "./chung-tu-pdf-export-summary.util.js";
+import {
+  materializePxkThuKhoSignatureBlock,
+  PXK_SIGNATURE_IMAGE_LAYOUT,
+  resolvePxkSignatureImages,
+} from "./chung-tu-storekeeper-fill.service.js";
 
 function assertUnitInEffectiveBranch(unitId, effectiveUnitIds) {
   const uid = Number(unitId);
@@ -402,8 +407,12 @@ async function createChungTuPdfExportBatch({
       const sliceSignatureBlock = isPnk
         ? materializePnkNguoiGiaoSignatureBlock(finalSignatureBlock, slice.context)
         : isPxk
-          ? materializePxkNguoiNhanSignatureBlock(finalSignatureBlock, slice.context)
+          ? materializePxkThuKhoSignatureBlock(
+              materializePxkNguoiNhanSignatureBlock(finalSignatureBlock, slice.context),
+              slice.context,
+            )
           : finalSignatureBlock;
+      const sliceSignatureImages = isPxk ? await resolvePxkSignatureImages(slice.context) : undefined;
       const sliceSignatureDates = fillSignatureDatesFromPeriod({
         signatureBlock: sliceSignatureBlock,
         signatureDates,
@@ -420,6 +429,8 @@ async function createChungTuPdfExportBatch({
         signatures,
         signatureDates: sliceSignatureDates,
         signatureBlock: sliceSignatureBlock,
+        signatureImages: sliceSignatureImages,
+        signatureImageLayout: isPxk ? PXK_SIGNATURE_IMAGE_LAYOUT : undefined,
       });
       const file = await renderToDocumentFolder(folder.id, {
         templateId: template.documentServiceTemplateId,
@@ -430,6 +441,8 @@ async function createChungTuPdfExportBatch({
         signatures: payload.signatures,
         signatureDates: sliceSignatureDates,
         signatureBlock: sliceSignatureBlock,
+        signatureImages: sliceSignatureImages,
+        signatureImageLayout: isPxk ? PXK_SIGNATURE_IMAGE_LAYOUT : undefined,
       });
       createdFiles.push({
         exportKey: `ctpdf_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`,
@@ -732,8 +745,12 @@ async function reExportChungTuPdfExportBatch({
     const sliceSignatureBlock = isPnk
       ? materializePnkNguoiGiaoSignatureBlock(finalSignatureBlock, slice.context)
       : isPxk
-        ? materializePxkNguoiNhanSignatureBlock(finalSignatureBlock, slice.context)
+        ? materializePxkThuKhoSignatureBlock(
+            materializePxkNguoiNhanSignatureBlock(finalSignatureBlock, slice.context),
+            slice.context,
+          )
         : finalSignatureBlock;
+    const sliceSignatureImages = isPxk ? await resolvePxkSignatureImages(slice.context) : undefined;
     const sliceSignatureDates = fillSignatureDatesFromPeriod({
       signatureBlock: sliceSignatureBlock,
       signatureDates,
@@ -750,6 +767,8 @@ async function reExportChungTuPdfExportBatch({
       signatures,
       signatureDates: sliceSignatureDates,
       signatureBlock: sliceSignatureBlock,
+      signatureImages: sliceSignatureImages,
+      signatureImageLayout: isPxk ? PXK_SIGNATURE_IMAGE_LAYOUT : undefined,
     });
     const file = await renderToDocumentFolder(folderId, {
       templateId: template.documentServiceTemplateId,
@@ -758,6 +777,8 @@ async function reExportChungTuPdfExportBatch({
       fields: payload.fields,
       rows: payload.rows,
       signatures: payload.signatures,
+      signatureImages: sliceSignatureImages,
+      signatureImageLayout: isPxk ? PXK_SIGNATURE_IMAGE_LAYOUT : undefined,
       signatureDates: sliceSignatureDates,
       signatureBlock: sliceSignatureBlock,
     });

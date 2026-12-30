@@ -110,6 +110,13 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
   const [savingSupplierUserId, setSavingSupplierUserId] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
   const [editFullName, setEditFullName] = useState("");
+  const [editRankFull, setEditRankFull] = useState("");
+  const [editRankAbbr, setEditRankAbbr] = useState("");
+  const [editDepartment, setEditDepartment] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editJobTitle, setEditJobTitle] = useState("");
+  const [editDonViCapTren, setEditDonViCapTren] = useState("");
+  const [editDonVi, setEditDonVi] = useState("");
   const [editTypeId, setEditTypeId] = useState("");
   const [editUnitId, setEditUnitId] = useState("");
   const [editMonth, setEditMonth] = useState("");
@@ -311,11 +318,27 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
 
+  function isLevel1Depth(depth) {
+    if (typeof depth === "string") return depth.trim() === "0";
+    return Number.isInteger(depth) && depth === 0;
+  }
+
+  function canEditUserProfile(user) {
+    if (!canPatch) return false;
+    const isSuperadmin = currentUser?.type?.name === "superadmin";
+    const isLevel1Admin =
+      currentUser?.type?.name === "admin" && isLevel1Depth(currentUser?.unit?.depth);
+    if (user?.type?.name === "lttp_supplier" || user?.type?.name === "superadmin") {
+      return isSuperadmin;
+    }
+    return isSuperadmin || isLevel1Admin;
+  }
+
   function canEditLevel2User(user) {
     if (!canPatch) return false;
     if (user?.type?.name === "lttp_supplier" || user?.type?.name === "superadmin") return false;
     const actorDepth = currentUser?.unit?.depth;
-    const isLevel1Admin = currentUser?.type?.name === "admin" && Number(actorDepth) === 0;
+    const isLevel1Admin = currentUser?.type?.name === "admin" && isLevel1Depth(actorDepth);
     const isSuperadmin = currentUser?.type?.name === "superadmin";
     if (!isLevel1Admin && !isSuperadmin) return false;
     return Number(user?.unit?.depth) === 1;
@@ -324,6 +347,13 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
   function openUserEditor(user) {
     setEditingUser(user);
     setEditFullName(user.profile?.fullName || "");
+    setEditRankFull(user.profile?.rankFull || "");
+    setEditRankAbbr(user.profile?.rankAbbr || "");
+    setEditDepartment(user.profile?.department || "");
+    setEditPhone(user.profile?.phoneNumber || "");
+    setEditJobTitle(user.profile?.jobTitle || "");
+    setEditDonViCapTren(user.profile?.donViCapTren || "");
+    setEditDonVi(user.profile?.donVi || "");
     setEditTypeId(user.type?.id != null ? String(user.type.id) : "");
     setEditUnitId(user.unit?.id != null ? String(user.unit.id) : "");
     setEditMonth(currentMonthValue());
@@ -335,19 +365,33 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
 
   async function saveUserEditor() {
     if (!editingUser) return;
+    const canChangeRole = canEditLevel2User(editingUser);
     const nextUnitId = editUnitId ? Number(editUnitId) : null;
-    const unitChanged = Number(editingUser.unit?.id || 0) !== Number(nextUnitId || 0);
+    const unitChanged =
+      canChangeRole && Number(editingUser.unit?.id || 0) !== Number(nextUnitId || 0);
     const nextTypeName = types.find((t) => String(t.id) === String(editTypeId))?.name ?? "";
-    const nvqlRoleChanged = (editingUser.type?.name === "nvql") !== (nextTypeName === "nvql");
+    const nvqlRoleChanged =
+      canChangeRole && (editingUser.type?.name === "nvql") !== (nextTypeName === "nvql");
     if ((unitChanged || nvqlRoleChanged) && !/^\d{4}-\d{2}$/.test(editMonth)) {
       notifyError("Chọn tháng hiệu lực.");
       return;
     }
     const body = {
       id: editingUser.id,
-      typeId: editTypeId ? Number(editTypeId) : undefined,
-      profile: { fullName: editFullName.trim() },
+      profile: {
+        fullName: editFullName.trim(),
+        rankFull: editRankFull.trim() || null,
+        rankAbbr: editRankAbbr.trim() || null,
+        department: editDepartment.trim() || null,
+        phoneNumber: editPhone.trim() || null,
+        jobTitle: editJobTitle.trim() || null,
+        donViCapTren: editDonViCapTren.trim() || null,
+        donVi: editDonVi.trim() || null,
+      },
     };
+    if (canChangeRole && editTypeId) {
+      body.typeId = Number(editTypeId);
+    }
     if (unitChanged) {
       body.unitId = nextUnitId;
     }
@@ -657,7 +701,7 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                         <td className={userCellClass}>{u.isActive ? "✓" : "—"}</td>
                         <td className={cn(userCellClass, "overflow-visible text-right")}>
                           <div className="flex justify-end gap-2">
-                            {canEditLevel2User(u) ? (
+                            {canEditUserProfile(u) ? (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -759,7 +803,7 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                   </dl>
 
                   <div className="mt-3 flex justify-end gap-2 border-t border-border/60 pt-3">
-                    {canEditLevel2User(u) ? (
+                    {canEditUserProfile(u) ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -934,11 +978,73 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
               <label className="block space-y-0.5">
                 <span className="text-[11px] font-medium text-muted-foreground">Họ tên</span>
                 <input
-                  className={inputClass}
+                  className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
                   value={editFullName}
                   onChange={(e) => setEditFullName(e.target.value)}
                 />
               </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block space-y-0.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">Cấp bậc</span>
+                  <input
+                    className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                    value={editRankFull}
+                    onChange={(e) => setEditRankFull(e.target.value)}
+                  />
+                </label>
+                <label className="block space-y-0.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">Cấp bậc viết tắt</span>
+                  <input
+                    className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                    value={editRankAbbr}
+                    onChange={(e) => setEditRankAbbr(e.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Chức vụ</span>
+                <input
+                  className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                  value={editJobTitle}
+                  onChange={(e) => setEditJobTitle(e.target.value)}
+                />
+              </label>
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Bộ phận</span>
+                <input
+                  className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                  value={editDepartment}
+                  onChange={(e) => setEditDepartment(e.target.value)}
+                />
+              </label>
+              {editingUser.type?.name !== "superadmin" ? (
+                <label className="block space-y-0.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">Điện thoại</span>
+                  <input
+                    className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                  />
+                </label>
+              ) : null}
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Đơn vị cấp trên</span>
+                <input
+                  className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                  value={editDonViCapTren}
+                  onChange={(e) => setEditDonViCapTren(e.target.value)}
+                />
+              </label>
+              <label className="block space-y-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Đơn vị</span>
+                <input
+                  className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
+                  value={editDonVi}
+                  onChange={(e) => setEditDonVi(e.target.value)}
+                />
+              </label>
+              {canEditLevel2User(editingUser) ? (
+                <>
               <label className="block space-y-0.5">
                 <span className="text-[11px] font-medium text-muted-foreground">Vai trò</span>
                 <select
@@ -971,9 +1077,12 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                     ))}
                 </select>
               </label>
-              {Number(editingUser.unit?.id || 0) !== Number(editUnitId || 0) ||
+                </>
+              ) : null}
+              {canEditLevel2User(editingUser) &&
+              (Number(editingUser.unit?.id || 0) !== Number(editUnitId || 0) ||
               (editingUser.type?.name === "nvql") !==
-                ((types.find((t) => String(t.id) === String(editTypeId))?.name ?? "") === "nvql") ? (
+                ((types.find((t) => String(t.id) === String(editTypeId))?.name ?? "") === "nvql")) ? (
                 <label className="block space-y-0.5" htmlFor="ql-sa-users-edit-month">
                   <span className="text-[11px] font-medium text-muted-foreground">Hiệu lực từ tháng</span>
                   <input

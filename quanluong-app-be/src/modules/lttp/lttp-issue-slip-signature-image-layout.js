@@ -24,4 +24,5 @@ export const LTTP_ISSUE_SLIP_SIGNATURE_IMAGE_LAYOUT = Object.freeze({
 export const LTTP_ISSUE_SLIP_SIGNATURE_IMAGE_SLOT_SOURCES = Object.freeze({
   nguoi_viet_phieu: "exporting_user",
   nguoi_nhan: "recipient_user",
+  thu_kho: "storekeeper_user",
 });

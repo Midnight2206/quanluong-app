@@ -41,6 +41,8 @@ test("signature settings tab posts lyDoSuDung and nhanTaiKho", () => {
   assert.match(sigSource, /canEditApprover/);
   assert.match(apiSource, /\/lttp\/issue-slip-signature-settings/);
   assert.match(apiSource, /\/lttp\/issue-slip-approver-admins/);
+  assert.match(apiSource, /\/lttp\/warehouse-storekeeper/);
+  assert.match(sigSource, /LttpWarehouseStorekeeperCard/);
   assert.match(pageSource, /canEditApprover/);
 });
 

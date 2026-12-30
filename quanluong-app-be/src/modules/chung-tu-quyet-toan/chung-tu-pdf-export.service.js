@@ -25,6 +25,11 @@ import {
   getTemplateFields,
   renderDocumentPdf,
 } from "../../services/document-service.client.js";
+import {
+  materializePxkThuKhoSignatureBlock,
+  PXK_SIGNATURE_IMAGE_LAYOUT,
+  resolvePxkSignatureImages,
+} from "./chung-tu-storekeeper-fill.service.js";
 
 function assertUnitInEffectiveBranch(unitId, effectiveUnitIds) {
   const uid = Number(unitId);
@@ -237,6 +242,11 @@ async function createChungTuPdfExport({
     resolveArgs.dateTo = safeDateTo || undefined;
   }
   const { context, sourceDataHash } = await resolveChungTuContext(resolveArgs);
+  const isPxk = categoryKey === CHUNG_TU_CATEGORY_KEYS.PHIEU_XUAT_KHO;
+  const signatureBlockForPdf = isPxk
+    ? materializePxkThuKhoSignatureBlock(resolvedSignatureBlock, context)
+    : resolvedSignatureBlock;
+  const signatureImages = isPxk ? await resolvePxkSignatureImages(context) : undefined;
 
   const fieldsPayload = await getTemplateFields(template.documentServiceTemplateId);
   const { fieldKeys, columnKeys } = extractTemplateKeys(fieldsPayload);
@@ -247,7 +257,7 @@ async function createChungTuPdfExport({
         )
       : {};
   const resolvedSignatureDates = fillSignatureDatesFromPeriod({
-    signatureBlock: resolvedSignatureBlock,
+    signatureBlock: signatureBlockForPdf,
     signatureDates,
     context,
     aggregationMode: safeAggregationMode,
@@ -261,7 +271,9 @@ async function createChungTuPdfExport({
     fieldLabels,
     signatures,
     signatureDates: resolvedSignatureDates,
-    signatureBlock: resolvedSignatureBlock,
+    signatureBlock: signatureBlockForPdf,
+    signatureImages,
+    signatureImageLayout: isPxk ? PXK_SIGNATURE_IMAGE_LAYOUT : undefined,
   });
   const buffer = await renderDocumentPdf(template.documentServiceTemplateId, payload);
 

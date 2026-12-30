@@ -24,6 +24,7 @@ function buildRecipientUnitFillFields(nvqlUser, donVi = "", address = "", snapsh
     donVi,
     diaChi,
     signatureName: person?.signatureName ?? nguoiNhanHang,
+    recipientUserId: nvqlUser?.id ?? null,
   };
 }
 
@@ -80,6 +81,7 @@ export function mergeRecipientUnitFillFields(target, fillFields) {
   // donVi = đơn vị cấp mình from creating user profile — do not overwrite with recipient unit.
   target.diaChi = fillFields.diaChi ?? "";
   target.signatureName = fillFields.signatureName ?? "";
+  target.recipientUserId = fillFields.recipientUserId ?? target.recipientUserId ?? null;
   if (fillFields.donVi && !String(target.recipientUnitName ?? "").trim()) {
     target.recipientUnitName = fillFields.donVi;
   }
@@ -125,6 +127,7 @@ export async function attachRecipientUnitFillToMonthlyContexts(monthly, { aggreg
         donVi: "",
         diaChi: "",
         signatureName: "",
+        recipientUserId: null,
       });
     mergeRecipientUnitFillFields(ctx, fill);
     if (fill?.donVi && !String(ctx.recipientUnitName ?? "").trim()) {
@@ -147,6 +150,7 @@ export async function resolveRecipientUnitFillForSlip(slip) {
       nguoiNhan: nguoiNhanHang,
       diaChi: "",
       signatureName: nguoiNhanHang,
+      recipientUserId: null,
       ...(unitName ? { recipientUnitName: unitName } : {}),
     };
   }
@@ -163,6 +167,7 @@ export async function resolveRecipientUnitFillForSlip(slip) {
     nguoiNhan: nguoiNhanHang,
     diaChi: base.diaChi ?? "",
     signatureName: nguoiNhanHang ? base.signatureName || nguoiNhanHang : base.signatureName,
+    recipientUserId: base.recipientUserId ?? null,
     recipientUnitName: unitName || base.donVi || "",
   };
 }

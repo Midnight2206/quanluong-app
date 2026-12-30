@@ -50,9 +50,13 @@ function mapUser(user) {
           signatureUrl: user.profile.signatureUrl ?? null,
           description: user.profile.description,
           jobTitle: user.profile.jobTitle,
-          rank: user.profile.rank,
+          rankFull: user.profile.rankFull ?? null,
+          rankAbbr: user.profile.rankAbbr ?? null,
+          department: user.profile.department ?? null,
           phoneNumber: user.profile.phoneNumber,
           address: user.profile.address,
+          donViCapTren: user.profile.donViCapTren ?? null,
+          donVi: user.profile.donVi ?? null,
         }
       : null,
     unitTerms: Array.isArray(user.userUnitTerms)

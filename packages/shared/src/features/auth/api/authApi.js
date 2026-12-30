@@ -167,6 +167,8 @@ export function usePatchMeProfileMutation() {
         useAuthStore.getState().setAuthState({ user: data, permissions: mapPermissionsFromUser(data) });
       }
       qc.invalidateQueries({ queryKey: qk.auth.currentUser() });
+      qc.invalidateQueries({ queryKey: qk.users.root });
+      qc.invalidateQueries({ queryKey: qk.lttp.root });
     },
   });
 }
@@ -180,6 +182,8 @@ export function useDeleteAvatarMutation() {
         useAuthStore.getState().setAuthState({ user: data, permissions: mapPermissionsFromUser(data) });
       }
       qc.invalidateQueries({ queryKey: qk.auth.currentUser() });
+      qc.invalidateQueries({ queryKey: qk.users.root });
+      qc.invalidateQueries({ queryKey: qk.lttp.root });
     },
   });
 }
@@ -226,6 +230,8 @@ export function useUploadAvatarMutation() {
         useAuthStore.getState().setAuthState({ user: data, permissions: mapPermissionsFromUser(data) });
       }
       qc.invalidateQueries({ queryKey: qk.auth.currentUser() });
+      qc.invalidateQueries({ queryKey: qk.users.root });
+      qc.invalidateQueries({ queryKey: qk.lttp.root });
     },
   });
 }
@@ -239,6 +245,8 @@ export function useDeleteSignatureMutation() {
         useAuthStore.getState().setAuthState({ user: data, permissions: mapPermissionsFromUser(data) });
       }
       qc.invalidateQueries({ queryKey: qk.auth.currentUser() });
+      qc.invalidateQueries({ queryKey: qk.users.root });
+      qc.invalidateQueries({ queryKey: qk.lttp.root });
     },
   });
 }
@@ -256,6 +264,8 @@ export function useUploadSignatureMutation() {
         useAuthStore.getState().setAuthState({ user: data, permissions: mapPermissionsFromUser(data) });
       }
       qc.invalidateQueries({ queryKey: qk.auth.currentUser() });
+      qc.invalidateQueries({ queryKey: qk.users.root });
+      qc.invalidateQueries({ queryKey: qk.lttp.root });
     },
   });
 }

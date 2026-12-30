@@ -25,6 +25,8 @@ import {
   LTTP_ISSUE_SLIP_SIGNATURE_IMAGE_SLOT_SOURCES,
 } from "./lttp-issue-slip-signature-image-layout.js";
 import { loadUserSignatureDataUrl } from "../auth/signature.service.js";
+import { resolveNvqlRecipient } from "../../shared/users/nvql-recipient.service.js";
+import { resolveStorekeeperForUnitAtDate } from "../../shared/users/storekeeper-term.service.js";
 
 const LTTP_PHIEU_XUAT_CATEGORY_KEY = CHUNG_TU_CATEGORY_KEYS.LTTP_PHIEU_XUAT;
 
@@ -124,7 +126,7 @@ function pickStaticSlotName(signatureBlock, key) {
 
 /**
  * nguoi_viet_phieu / nguoi_nhan: dynamic — tên từ signatures (user đang làm việc / người nhận).
- * thu_kho: slip override > settings static_name.
+ * thu_kho: thủ kho theo tháng của phiếu (Profile) > slip signerStorekeeper > settings static_name.
  * nguoi_duyet:
  *   - linked (approverUserId): source=dynamic; tên = live rankFull+fullName trong signatures.
  *   - unlinked: source=static; slip text > settings static_name.
@@ -136,6 +138,7 @@ function mergeIssueSlipSignatures(slip, signatureBlock, options = {}) {
     resolveWriterSignatureName(options.exportingUserProfile) ||
     normalizeProfileText(slip?.signerWriter);
   const slipStorekeeper = normalizeProfileText(slip?.signerStorekeeper);
+  const liveStorekeeper = normalizeProfileText(options.resolvedStorekeeperName);
   const slipApprover = normalizeProfileText(slip?.signerApprover);
   const liveApprover = normalizeProfileText(options.resolvedApproverName);
   const settingsApprover = pickStaticSlotName(signatureBlock, "nguoi_duyet");
@@ -147,9 +150,12 @@ function mergeIssueSlipSignatures(slip, signatureBlock, options = {}) {
   } else {
     nguoiDuyetName = slipApprover || settingsApprover;
   }
+  const thuKhoName = options.storekeeperAssigned
+    ? liveStorekeeper
+    : slipStorekeeper || pickStaticSlotName(signatureBlock, "thu_kho");
   return {
     nguoi_viet_phieu: writerName,
-    thu_kho: slipStorekeeper || pickStaticSlotName(signatureBlock, "thu_kho"),
+    thu_kho: thuKhoName,
     nguoi_nhan: recipientName,
     nguoi_duyet: nguoiDuyetName,
   };
@@ -221,7 +227,10 @@ function buildLttpIssueSlipDocumentContext(slip, options = {}) {
     nhanTaiKho: extras.nhanTaiKho,
     xuatTaiKho: extras.nhanTaiKho,
     nguoiVietPhieu: slip?.signerWriter ?? "",
-    thuKho: slip?.signerStorekeeper ?? "",
+    thuKho:
+      options.storekeeperAssigned
+        ? normalizeProfileText(options.resolvedStorekeeperName)
+        : slip?.signerStorekeeper ?? "",
     nguoiDuyet: slip?.signerApprover ?? "",
     signerRecipient: slip?.signerRecipient || recipientName,
     tongTien: formatVndNumber(tongTienSo),
@@ -306,15 +315,20 @@ async function resolveIssueSlipSignatureImages(slip, options = {}) {
   const images = {};
   const exportingUserId = options.exportingUserId != null ? Number(options.exportingUserId) : null;
   const recipientUserId =
-    slip?.recipientUserId != null
-      ? Number(slip.recipientUserId)
-      : slip?.recipientUser?.id != null
-        ? Number(slip.recipientUser.id)
-        : null;
+    slip?.recipientNvqlUserId != null
+      ? Number(slip.recipientNvqlUserId)
+      : slip?.recipientUserId != null
+        ? Number(slip.recipientUserId)
+        : slip?.recipientUser?.id != null
+          ? Number(slip.recipientUser.id)
+          : null;
+  const storekeeperUserId =
+    slip?.storekeeperUserId != null ? Number(slip.storekeeperUserId) : null;
 
   const sourceToUserId = {
     exporting_user: exportingUserId,
     recipient_user: recipientUserId,
+    storekeeper_user: storekeeperUserId,
   };
 
   for (const [slotKey, source] of Object.entries(LTTP_ISSUE_SLIP_SIGNATURE_IMAGE_SLOT_SOURCES)) {
@@ -361,23 +375,43 @@ async function buildIssueSlipDocumentPdfBuffer(slip, options = {}) {
   const resolvedApproverName = approverLinked
     ? await resolveApproverDisplayName(duyetSlot.approverUserId)
     : "";
+  const storekeeper = await resolveStorekeeperForUnitAtDate(slip?.unitId, slip?.issueDate);
+  let recipientNvqlUserId = slip?.recipientNvqlUserId ?? null;
+  if (recipientNvqlUserId == null && slip?.recipientUnitId != null) {
+    const nvql = await resolveNvqlRecipient({
+      unitId: slip.recipientUnitId,
+      asOfDate: slip.issueDate,
+    });
+    recipientNvqlUserId = nvql.user?.id ?? null;
+  }
+  const slipForPrint = {
+    ...slip,
+    recipientNvqlUserId,
+    storekeeperUserId: storekeeper.userId,
+    storekeeperAssigned: storekeeper.assigned,
+    resolvedStorekeeperName: storekeeper.signatureName,
+  };
   // Linked duyệt: slot source=dynamic → doc-service lấy signatures.nguoi_duyet
   // (rankFull + fullName). Không ghi đè static_name.
   const signatureBlockForPdf = signatureSettings.signatureBlock;
-  const context = buildLttpIssueSlipDocumentContext(slip, {
+  const printOptions = {
     ...options,
     signatureSettings,
-  });
-  const signatures = mergeIssueSlipSignatures(slip, signatureBlockForPdf, {
-    ...options,
     resolvedApproverName,
     approverLinked,
-  });
+    storekeeperAssigned: storekeeper.assigned,
+    resolvedStorekeeperName: storekeeper.signatureName,
+  };
+  const context = buildLttpIssueSlipDocumentContext(slipForPrint, printOptions);
+  const signatures = mergeIssueSlipSignatures(slipForPrint, signatureBlockForPdf, printOptions);
   if (signatures.nguoi_duyet) {
     context.nguoiDuyet = signatures.nguoi_duyet;
   }
-  const signatureImages = await resolveIssueSlipSignatureImages(slip, {
-    ...options,
+  if (signatures.thu_kho) {
+    context.thuKho = signatures.thu_kho;
+  }
+  const signatureImages = await resolveIssueSlipSignatureImages(slipForPrint, {
+    ...printOptions,
     signatureBlock: signatureSettings.signatureBlock,
   });
   const payload = buildDocumentServicePayload({
