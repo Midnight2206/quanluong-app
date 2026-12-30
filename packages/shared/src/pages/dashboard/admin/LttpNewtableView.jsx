@@ -145,7 +145,7 @@ export function LttpNewtableView({
                       key={col.key}
                       className="whitespace-nowrap px-2 py-1 text-right tabular-nums"
                     >
-                      {formatVnd(row[col.key])}
+                      {row[col.key] == null ? "—" : formatVnd(row[col.key])}
                     </td>
                   ))}
                 </tr>

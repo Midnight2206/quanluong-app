@@ -49,4 +49,18 @@ function resolvePartnerPriceWrite({ requested, previous, allowed }) {
   return requested;
 }
 
-export { canViewLttpPartnerPrice, isLevel1UnitDepth, omitPartnerPriceFields, resolvePartnerPriceWrite };
+/** Form giá mặt hàng để trống thì giữ giá đối tác đang có, không ghi null đè bảng đối tác. */
+function resolveItemManagePartnerPriceWrite({ requested, previous, allowed }) {
+  if (allowed && (requested === null || requested === "") && previous != null) {
+    return previous;
+  }
+  return resolvePartnerPriceWrite({ requested, previous, allowed });
+}
+
+export {
+  canViewLttpPartnerPrice,
+  isLevel1UnitDepth,
+  omitPartnerPriceFields,
+  resolveItemManagePartnerPriceWrite,
+  resolvePartnerPriceWrite,
+};

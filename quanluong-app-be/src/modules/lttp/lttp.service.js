@@ -855,6 +855,8 @@ async function getEffectivePrices({ unitId, date }, scope, effectiveUnitIds, dat
     include: commodityInclude,
   });
   const rowByCid = await historyPriceMap(storageUnitId, asOf);
+  const { lookupPartnerPricesAsOf } = await import("./lttp-price-history.js");
+  const partnerByCid = await lookupPartnerPricesAsOf(prisma, { storageUnitId, asOfDate: asOf });
   return {
     asOfDate: asOf.toISOString().slice(0, 10),
     appliedPriceTableId: table?.id ?? null,
@@ -862,12 +864,18 @@ async function getEffectivePrices({ unitId, date }, scope, effectiveUnitIds, dat
     note: table?.note ?? null,
     items: commodities.map((c) => {
       const pr = rowByCid.get(c.id);
+      const partnerFromHistory = pr?.partnerUnitPrice != null ? Number(pr.partnerUnitPrice) : null;
+      const partnerFromTable = partnerByCid.get(c.id);
       return {
         commodity: mapCommodity(c),
         unitPrice: pr?.unitPrice != null ? Number(pr.unitPrice) : null,
         tgsxPrice: pr?.tgsxPrice != null ? Number(pr.tgsxPrice) : null,
         partnerUnitPrice:
-          pr?.partnerUnitPrice != null ? Number(pr.partnerUnitPrice) : null,
+          partnerFromHistory != null
+            ? partnerFromHistory
+            : partnerFromTable != null
+              ? Number(partnerFromTable)
+              : null,
         priceEffectiveDate: pr?.effectiveDate
           ? new Date(pr.effectiveDate).toISOString().slice(0, 10)
           : null,
@@ -2387,6 +2395,16 @@ async function createPriceTable(payload, scope, effectiveUnitIds, dataScope) {
         source: confirmOverwrite ? "overwrite" : "price-table",
       })),
     });
+    const partnerRows = rows.filter((row) => row.partnerUnitPrice !== undefined);
+    if (partnerRows.length) {
+      const { upsertPartnerPriceRows } = await import("./lttp-partner-price-sync.js");
+      await upsertPartnerPriceRows(tx, {
+        unitId: storageUnitId,
+        effectiveDate: ed,
+        rows: partnerRows,
+        replaceCommodityIds: partnerRows.map((row) => row.commodityId),
+      });
+    }
   });
 
   const changes = [];
@@ -2524,6 +2542,16 @@ async function patchPriceTable(id, payload, scope, effectiveUnitIds, dataScope) 
           source: "price-table-patch",
         })),
       });
+      const partnerRows = payload.rows.filter((row) => row.partnerUnitPrice !== undefined);
+      if (partnerRows.length) {
+        const { upsertPartnerPriceRows } = await import("./lttp-partner-price-sync.js");
+        await upsertPartnerPriceRows(tx, {
+          unitId: dataScope.storageUnitId,
+          effectiveDate: tableAfter.effectiveDate,
+          rows: partnerRows,
+          replaceCommodityIds: partnerRows.map((row) => row.commodityId),
+        });
+      }
     });
   }
   return getPriceTableById(id, scope, effectiveUnitIds, dataScope);
@@ -3392,6 +3420,22 @@ async function putLttpPartnerPriceTableUnscoped({ unitId, effectiveDate, note, r
             : null,
       })),
     });
+    const { lookupPricesAsOf } = await import("./lttp-price-history.js");
+    const { historyRowsForPartnerTableWrite } = await import("./lttp-partner-price-sync.js");
+    const currentByCommodityId = await lookupPricesAsOf(tx, {
+      storageUnitId,
+      asOfDate: ed,
+    });
+    const historyRows = historyRowsForPartnerTableWrite({
+      partnerRows: rows,
+      currentByCommodityId,
+      effectiveDate: ed,
+      changedByUserId: null,
+      source: "partner-table",
+    });
+    if (historyRows.length) {
+      await tx.lttpCommodityPriceHistory.createMany({ data: historyRows });
+    }
   });
 
   const reloaded = await findEffectivePartnerTable(storageUnitId, ed);
