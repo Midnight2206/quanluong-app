@@ -56,6 +56,31 @@ async function loadHistoryRows(db, commodityIds, asOfDate) {
   });
 }
 
+async function lookupPartnerPricesAsOf(db, { storageUnitId, asOfDate }) {
+  if (typeof db.lttpPartnerPriceTable?.findFirst !== "function") return new Map();
+  const table = await db.lttpPartnerPriceTable.findFirst({
+    where: {
+      unitId: storageUnitId,
+      effectiveDate: { lte: asOfDate },
+    },
+    orderBy: { effectiveDate: "desc" },
+    include: { rows: true },
+  });
+  return new Map(
+    (table?.rows || []).map((row) => [
+      row.commodityId,
+      row.partnerUnitPrice != null ? row.partnerUnitPrice : null,
+    ]),
+  );
+}
+
+function withPartnerFallback(winner, partnerPrice) {
+  if (!winner) return winner;
+  if (winner.partnerUnitPrice != null) return winner;
+  if (partnerPrice == null) return winner;
+  return { ...winner, partnerUnitPrice: partnerPrice };
+}
+
 async function lookupPricesAsOf(db, { storageUnitId, asOfDate }) {
   const commodities = await db.lttpCommodity.findMany({
     where: { unitId: storageUnitId },
@@ -63,7 +88,13 @@ async function lookupPricesAsOf(db, { storageUnitId, asOfDate }) {
   });
   const ids = commodities.map((row) => row.id);
   const rows = await loadHistoryRows(db, ids, asOfDate);
-  return winnersByCommodity(rows, ymd(asOfDate));
+  const winners = winnersByCommodity(rows, ymd(asOfDate));
+  const partnerByCid = await lookupPartnerPricesAsOf(db, { storageUnitId, asOfDate });
+  const merged = new Map();
+  for (const [commodityId, winner] of winners) {
+    merged.set(commodityId, withPartnerFallback(winner, partnerByCid.get(commodityId) ?? null));
+  }
+  return merged;
 }
 
 async function findDateConflicts(db, { commodityIds, effectiveDate }) {
@@ -115,6 +146,7 @@ export {
   compareHistoryWinner,
   findDateConflicts,
   loadHistoryRows,
+  lookupPartnerPricesAsOf,
   lookupPricesAsOf,
   pickPriceAsOf,
   previousRange,

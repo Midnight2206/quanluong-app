@@ -147,6 +147,19 @@ test("view rows expose group, default supplier, and conversion rate for display"
   assert.equal(fromItems[0].conversionRate, 1.5);
 });
 
+test("missing partner and TGSX prices stay null so the board can show a dash", () => {
+  const rows = buildNewtableViewRows({
+    commodities: [{ id: 1, code: "GAO01", name: "Gạo tẻ", measureUnit: "kg", isActive: true }],
+    items: [{ commodity: { id: 1 }, unitPrice: 18000, tgsxPrice: null, partnerUnitPrice: null }],
+    filters: { groupId: "", supplierId: "", name: "", code: "" },
+    canPartner: true,
+  });
+  assert.equal(rows[0].partnerUnitPrice, null);
+  assert.equal(rows[0].tgsxPrice, null);
+  const view = readFileSync(new URL("./LttpNewtableView.jsx", import.meta.url), "utf8");
+  assert.match(view, /row\[col\.key\] == null \? "—" : formatVnd\(row\[col\.key\]\)/);
+});
+
 test("empty filters still list active commodities; name filter narrows the table", () => {
   const commodities = [
     { id: 1, code: "GAO01", name: "Gạo tẻ", measureUnit: "kg", isActive: true, groupId: 2 },

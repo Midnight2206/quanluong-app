@@ -239,16 +239,27 @@ async function patchItemPrice(id, body, actor, scope, effectiveUnitIds, dataScop
     previous: previousRow?.partnerUnitPrice != null ? Number(previousRow.partnerUnitPrice) : null,
     allowed: canPartner,
   });
-  await prisma.lttpCommodityPriceHistory.create({
-    data: {
-      commodityId: detail.commodity.id,
-      unitPrice: String(body.unitPrice),
-      tgsxPrice: nextTgsx != null ? String(nextTgsx) : null,
-      partnerUnitPrice: nextPartner != null ? String(nextPartner) : null,
-      effectiveDate: ed,
-      changedByUserId: actorUserId ?? null,
-      source: body.confirmOverwrite ? "overwrite" : "item-manage",
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.lttpCommodityPriceHistory.create({
+      data: {
+        commodityId: detail.commodity.id,
+        unitPrice: String(body.unitPrice),
+        tgsxPrice: nextTgsx != null ? String(nextTgsx) : null,
+        partnerUnitPrice: nextPartner != null ? String(nextPartner) : null,
+        effectiveDate: ed,
+        changedByUserId: actorUserId ?? null,
+        source: body.confirmOverwrite ? "overwrite" : "item-manage",
+      },
+    });
+    if (canPartner) {
+      const { upsertPartnerPriceRows } = await import("./lttp-partner-price-sync.js");
+      await upsertPartnerPriceRows(tx, {
+        unitId: dataScope.storageUnitId,
+        effectiveDate: ed,
+        rows: [{ commodityId: detail.commodity.id, partnerUnitPrice: nextPartner }],
+        replaceCommodityIds: [detail.commodity.id],
+      });
+    }
   });
   if (body.defaultSupplierId !== undefined) {
     const { putLttpCommodityDefaultSupplier } = await import("./lttp.service.js");
