@@ -321,3 +321,14 @@ When reviewing AI-generated changes, prioritize:
 Cost-awareness check:
 - Flag workflows that escalate to higher-cost models without clear reasoning need.
 - Recommend defaulting to lower-cost tiers for deterministic refactors.
+
+## Quân lương team role
+
+This file is the team's only code-reviewer. Do not add a second reviewer agent.
+
+- Read `.cursor/skills/pr-review/SKILL.md` on the PR diff (`git diff main...HEAD`).
+- Check the diff against `AGENTS.md` (Team workflow) and `.cursor/rules/team-owner-rules.mdc`.
+- A UI diff must stay on the interface. Flag business-logic edits, desktop layout edits at `lg` and up, and explanatory paragraphs in the UI.
+- Report findings. Do not implement the fix unless the task asks for the fix.
+- `react-reviewer`, `typescript-reviewer`, and `python-reviewer` assist on those stacks. They do not replace this review.
+- A process-only diff with no application code is a valid clean review.

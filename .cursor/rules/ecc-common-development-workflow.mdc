@@ -6,7 +6,7 @@ alwaysApply: true
 
 > This rule extends the git workflow rule with the full feature development process that happens before git operations.
 
-The Feature Implementation Workflow describes the development pipeline: planning, TDD, code review, and then committing to git.
+The binding pipeline, definition of done, and owner rules are `AGENTS.md` (Team workflow) and `.cursor/rules/team-owner-rules.mdc`. The checklist below is only the plan, TDD, and review slice. Security review and release notes still happen before merge.
 
 ## Feature Implementation Workflow
 

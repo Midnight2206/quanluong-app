@@ -50,3 +50,15 @@ For complex problems, use split role sub-agents:
 - Security expert
 - Consistency reviewer
 - Redundancy checker
+
+## Team roles
+
+The pipeline, definition of done, and owner rules are in `AGENTS.md` (Team workflow). Do not add a second code-reviewer or a second security agent.
+
+| Role | File |
+|-------|------|
+| code-reviewer | `.cursor/agents/ecc-code-reviewer.md` |
+| security-auditor | `.cursor/agents/ecc-security-reviewer.md` (this agent is the auditor) |
+| test-engineer | `.cursor/agents/test-engineer.md` |
+| devops / release engineer | `.cursor/agents/devops-release-engineer.md` |
+| frontend UI engineer | `.cursor/agents/frontend-ui-engineer.md` |
