@@ -8,7 +8,7 @@ import { compareHistoryWinner, findDateConflicts, lookupPricesAsOf, historyYmd, 
 import {
   canViewLttpPartnerPrice,
   omitPartnerPriceFields,
-  resolvePartnerPriceWrite,
+  resolveItemManagePartnerPriceWrite,
 } from "./lttp-partner-price-access.js";
 
 function parseDateOnly(value) {
@@ -232,7 +232,7 @@ async function patchItemPrice(id, body, actor, scope, effectiveUnitIds, dataScop
       : previousRow?.tgsxPrice != null
         ? Number(previousRow.tgsxPrice)
         : previous?.tgsxPrice ?? null;
-  const nextPartner = resolvePartnerPriceWrite({
+  const nextPartner = resolveItemManagePartnerPriceWrite({
     requested: Object.prototype.hasOwnProperty.call(body, "partnerUnitPrice")
       ? body.partnerUnitPrice
       : undefined,
@@ -251,7 +251,7 @@ async function patchItemPrice(id, body, actor, scope, effectiveUnitIds, dataScop
         source: body.confirmOverwrite ? "overwrite" : "item-manage",
       },
     });
-    if (canPartner) {
+    if (canPartner && nextPartner != null) {
       const { upsertPartnerPriceRows } = await import("./lttp-partner-price-sync.js");
       await upsertPartnerPriceRows(tx, {
         unitId: dataScope.storageUnitId,

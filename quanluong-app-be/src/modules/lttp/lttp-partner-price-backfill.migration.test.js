@@ -37,8 +37,13 @@ function migrationDirs() {
 }
 
 function findBackfillMigration() {
-  const match = migrationDirs().find((name) => name.includes("partner_price_history_backfill"));
+  const dirs = migrationDirs();
+  const match = dirs.find((name) => name.includes("partner_price_history_backfill"));
   assert.ok(match, "missing partner price history backfill migration");
+  assert.equal(match, "20261230140000_partner_price_history_backfill");
+  const storekeeper = dirs.find((name) => name.includes("storekeeper_term_profile_backfill"));
+  assert.ok(storekeeper, "missing storekeeper migration from main");
+  assert.ok(match > storekeeper, "partner backfill must run after storekeeper migration");
   return join(migrationsDir, match, "migration.sql");
 }
 

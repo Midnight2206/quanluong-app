@@ -155,6 +155,7 @@ test("missing partner and TGSX prices stay null so the board can show a dash", (
     canPartner: true,
   });
   assert.equal(rows[0].partnerUnitPrice, null);
+  assert.notEqual(rows[0].partnerUnitPrice, 0);
   assert.equal(rows[0].tgsxPrice, null);
   const view = readFileSync(new URL("./LttpNewtableView.jsx", import.meta.url), "utf8");
   assert.match(view, /row\[col\.key\] == null \? "—" : formatVnd\(row\[col\.key\]\)/);

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canViewLttpPartnerPrice,
   omitPartnerPriceFields,
+  resolveItemManagePartnerPriceWrite,
   resolvePartnerPriceWrite,
 } from "./lttp-partner-price-access.js";
 
@@ -73,6 +74,29 @@ test("unauthorized partner write is rejected; omitted partner keeps previous", (
   );
   assert.equal(
     resolvePartnerPriceWrite({ requested: null, previous: 12, allowed: true }),
+    null,
+  );
+});
+
+test("blank item-manage partner field keeps the existing partner price", () => {
+  assert.equal(
+    resolveItemManagePartnerPriceWrite({ requested: null, previous: 16500, allowed: true }),
+    16500,
+  );
+  assert.equal(
+    resolveItemManagePartnerPriceWrite({ requested: "", previous: 16500, allowed: true }),
+    16500,
+  );
+  assert.equal(
+    resolveItemManagePartnerPriceWrite({ requested: undefined, previous: 16500, allowed: true }),
+    16500,
+  );
+  assert.equal(
+    resolveItemManagePartnerPriceWrite({ requested: 17000, previous: 16500, allowed: true }),
+    17000,
+  );
+  assert.equal(
+    resolveItemManagePartnerPriceWrite({ requested: null, previous: null, allowed: true }),
     null,
   );
 });

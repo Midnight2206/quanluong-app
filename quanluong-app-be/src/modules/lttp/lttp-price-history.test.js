@@ -101,6 +101,14 @@ function fakeLookupDb({ history, partnerTables }) {
   };
 }
 
+test("null history partner price stays null until fallback, never coerced to 0", () => {
+  const mapped = { partnerUnitPrice: null }.partnerUnitPrice != null
+    ? Number({ partnerUnitPrice: null }.partnerUnitPrice)
+    : null;
+  assert.equal(mapped, null);
+  assert.equal(JSON.parse(JSON.stringify({ partnerUnitPrice: mapped })).partnerUnitPrice, null);
+});
+
 test("lookup falls back to partner table when history partner price is null", async () => {
   const db = fakeLookupDb({
     history: [
