@@ -74,6 +74,10 @@ test("issue slip create/update/delete notify the NVQL of the recipient unit", as
     if (where?.type?.name === "nvql") return [nvql];
     return [nvql];
   };
+  db.user.findFirst = async ({ where } = {}) => {
+    if (where?.type?.name === "nvql" && where?.unitId === 20) return nvql;
+    return null;
+  };
   const created = await notifyNvqlIssueSlip(
     {
       recipientUnitId: 20,

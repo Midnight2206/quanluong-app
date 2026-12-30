@@ -309,12 +309,9 @@ async function notifyNvqlIssueSlip(
   if (!Number.isInteger(unitId) || unitId <= 0) {
     return [];
   }
-  const { resolveNvqlRecipient } = await import("../../shared/users/nvql-recipient.service.js");
-  const resolved = await resolveNvqlRecipient(
-    { unitId, asOfDate: dateYmd, fallbackCurrent: true },
-    db,
-  );
-  if (!resolved.user) {
+  const { findCurrentNvqlForUnit } = await import("../../shared/users/nvql-recipient.service.js");
+  const currentNvql = await findCurrentNvqlForUnit(unitId, db);
+  if (!currentNvql) {
     return [];
   }
   const copy = slipNotifyCopy(kind, { dateYmd, slipNo, note });
@@ -329,7 +326,7 @@ async function notifyNvqlIssueSlip(
       ? `/thong-bao?slipDeleted=1&slipId=${slipId}`
       : `/lttp-nhap-xuat?tab=lich-su&date=${dateYmd}&slipId=${slipId}`;
   return createForRecipients(
-    [resolved.user],
+    [currentNvql],
     {
       type,
       severity: kind === "deleted" ? NOTIFICATION_SEVERITY.WARNING : NOTIFICATION_SEVERITY.INFO,

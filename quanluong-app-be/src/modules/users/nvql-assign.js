@@ -57,6 +57,14 @@ function nvqlConflictError(existing) {
   });
 }
 
+function nvqlHistoryOverlapError() {
+  return new AppError({
+    message: "Mốc tháng chồng lên lịch sử NVQL đã kết thúc. Chọn tháng sau nhiệm kỳ cũ.",
+    statusCode: 400,
+    code: ERROR_CODES.VALIDATION_ERROR,
+  });
+}
+
 async function demoteNvqlToUser(userId, userTypeId, db) {
   await db.user.update({
     where: { id: Number(userId) },
@@ -69,5 +77,6 @@ export {
   assertNvqlOnLevel2,
   findConflictingNvql,
   nvqlConflictError,
+  nvqlHistoryOverlapError,
   demoteNvqlToUser,
 };

@@ -1,10 +1,6 @@
 import { prisma as defaultPrisma } from "../../infra/database/prisma/prisma.client.js";
-import {
-  currentYearMonth,
-  firstOfMonthDate,
-  resolveUnitIdAtDate,
-  yearMonthFromDate,
-} from "./user-unit-term.js";
+import { currentYearMonth, yearMonthFromDate } from "./user-unit-term.js";
+import { findNvqlTermForUnitAtMonth } from "./nvql-term.service.js";
 
 const NVQL_TYPE_NAME = "nvql";
 
@@ -20,9 +16,24 @@ function displayName(user) {
   return String(user?.username ?? "").trim();
 }
 
-async function loadNvqlUsers(db) {
-  return dbOf(db).user.findMany({
+async function findNvqlForUnitAtMonth(unitId, yearMonth, db) {
+  const uid = Number(unitId);
+  const ym = yearMonth || currentYearMonth();
+  if (!Number.isInteger(uid) || uid <= 0) {
+    return null;
+  }
+  const term = await findNvqlTermForUnitAtMonth(uid, ym, db);
+  return term?.user ?? null;
+}
+
+async function findCurrentNvqlForUnit(unitId, db) {
+  const uid = Number(unitId);
+  if (!Number.isInteger(uid) || uid <= 0) {
+    return null;
+  }
+  return dbOf(db).user.findFirst({
     where: {
+      unitId: uid,
       deletedAt: null,
       isActive: true,
       type: { name: NVQL_TYPE_NAME },
@@ -32,32 +43,8 @@ async function loadNvqlUsers(db) {
       username: true,
       unitId: true,
       profile: { select: { fullName: true, rankAbbr: true, department: true } },
-      userUnitTerms: { select: { unitId: true, effectiveDate: true } },
     },
   });
-}
-
-function unitIdOfNvqlAtMonth(user, yearMonth) {
-  const asOf = firstOfMonthDate(yearMonth);
-  if (Array.isArray(user.userUnitTerms) && user.userUnitTerms.length > 0) {
-    return resolveUnitIdAtDate(user.userUnitTerms, asOf);
-  }
-  return user.unitId != null ? Number(user.unitId) : null;
-}
-
-async function findNvqlForUnitAtMonth(unitId, yearMonth, db) {
-  const uid = Number(unitId);
-  const ym = yearMonth || currentYearMonth();
-  if (!Number.isInteger(uid) || uid <= 0) {
-    return null;
-  }
-  const users = await loadNvqlUsers(db);
-  const matches = users.filter((user) => unitIdOfNvqlAtMonth(user, ym) === uid);
-  return matches[0] ?? null;
-}
-
-async function findCurrentNvqlForUnit(unitId, db) {
-  return findNvqlForUnitAtMonth(unitId, currentYearMonth(), db);
 }
 
 async function resolveNvqlRecipient({ unitId, asOfDate, fallbackCurrent = false }, db) {
@@ -81,5 +68,4 @@ export {
   findNvqlForUnitAtMonth,
   findCurrentNvqlForUnit,
   resolveNvqlRecipient,
-  unitIdOfNvqlAtMonth,
 };

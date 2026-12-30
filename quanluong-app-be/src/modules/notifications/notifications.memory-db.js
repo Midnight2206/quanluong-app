@@ -105,6 +105,13 @@ function createMemoryDb(seed = {}) {
         return true;
       });
     },
+    async findFirst({ where } = {}) {
+      const rows = await this.findMany({ where });
+      if (where?.type?.name) {
+        return rows.find((row) => row.type?.name === where.type.name) || null;
+      }
+      return rows[0] || null;
+    },
   };
 
   return {
