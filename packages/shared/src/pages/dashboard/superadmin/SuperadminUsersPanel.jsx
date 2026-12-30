@@ -337,7 +337,9 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
     if (!editingUser) return;
     const nextUnitId = editUnitId ? Number(editUnitId) : null;
     const unitChanged = Number(editingUser.unit?.id || 0) !== Number(nextUnitId || 0);
-    if (unitChanged && !/^\d{4}-\d{2}$/.test(editMonth)) {
+    const nextTypeName = types.find((t) => String(t.id) === String(editTypeId))?.name ?? "";
+    const nvqlRoleChanged = (editingUser.type?.name === "nvql") !== (nextTypeName === "nvql");
+    if ((unitChanged || nvqlRoleChanged) && !/^\d{4}-\d{2}$/.test(editMonth)) {
       notifyError("Chọn tháng hiệu lực.");
       return;
     }
@@ -348,6 +350,8 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
     };
     if (unitChanged) {
       body.unitId = nextUnitId;
+    }
+    if (unitChanged || nvqlRoleChanged) {
       body.unitEffectiveMonth = editMonth;
     }
     setSavingEdit(true);
@@ -967,12 +971,15 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                     ))}
                 </select>
               </label>
-              {Number(editingUser.unit?.id || 0) !== Number(editUnitId || 0) ? (
-                <label className="block space-y-0.5">
+              {Number(editingUser.unit?.id || 0) !== Number(editUnitId || 0) ||
+              (editingUser.type?.name === "nvql") !==
+                ((types.find((t) => String(t.id) === String(editTypeId))?.name ?? "") === "nvql") ? (
+                <label className="block space-y-0.5" htmlFor="ql-sa-users-edit-month">
                   <span className="text-[11px] font-medium text-muted-foreground">Hiệu lực từ tháng</span>
                   <input
+                    id="ql-sa-users-edit-month"
                     type="month"
-                    className={inputClass}
+                    className={`${inputClass} max-lg:min-h-11 max-lg:text-base`}
                     value={editMonth}
                     onChange={(e) => setEditMonth(e.target.value)}
                   />
@@ -991,6 +998,28 @@ export function SuperadminUsersPanel({ section = "all" } = {}) {
                       {editingUser.unitTerms.map((term) => (
                         <tr key={term.id} className="border-b border-border/50">
                           <td className="px-2 py-1.5 tabular-nums">{term.effectiveDate}</td>
+                          <td className="px-2 py-1.5">{term.unitName || `#${term.unitId}`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+              {Array.isArray(editingUser.nvqlTerms) && editingUser.nvqlTerms.length > 0 ? (
+                <div className="overflow-x-auto rounded-lg border border-border/70">
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="px-2 py-1.5">NVQL từ</th>
+                        <th className="px-2 py-1.5">Đến</th>
+                        <th className="px-2 py-1.5">Đơn vị</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {editingUser.nvqlTerms.map((term) => (
+                        <tr key={term.id} className="border-b border-border/50">
+                          <td className="px-2 py-1.5 tabular-nums">{term.startDate}</td>
+                          <td className="px-2 py-1.5 tabular-nums">{term.endDate || "—"}</td>
                           <td className="px-2 py-1.5">{term.unitName || `#${term.unitId}`}</td>
                         </tr>
                       ))}

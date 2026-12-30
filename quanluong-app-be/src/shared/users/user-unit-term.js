@@ -14,6 +14,19 @@ function currentYearMonth(date = new Date()) {
   return saigonYmd(date).slice(0, 7);
 }
 
+function previousYearMonth(yearMonth) {
+  const ym = parseYearMonth(yearMonth);
+  if (!ym) {
+    return null;
+  }
+  const year = Number(ym.slice(0, 4));
+  const month = Number(ym.slice(5, 7));
+  if (month === 1) {
+    return `${year - 1}-12`;
+  }
+  return `${year}-${String(month - 1).padStart(2, "0")}`;
+}
+
 function parseYearMonth(value) {
   const raw = String(value ?? "").trim();
   const match = raw.match(YEAR_MONTH_RE);
@@ -93,6 +106,7 @@ export {
   saigonYmd,
   currentYearMonth,
   parseYearMonth,
+  previousYearMonth,
   firstOfMonthDate,
   yearMonthFromDate,
   ymdFromDate,

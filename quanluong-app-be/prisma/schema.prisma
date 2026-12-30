@@ -192,6 +192,7 @@ model User {
   notificationsActed    Notification[] @relation("NotificationActor")
   priceHistoryChanges   LttpCommodityPriceHistory[] @relation("PriceHistoryChangedBy")
   userUnitTerms         UserUnitTerm[]
+  nvqlTerms             NvqlTerm[]
 
   @@index([typeId])
   @@index([unitId])
@@ -680,6 +681,7 @@ model Unit {
   lttpIssueSlipSignatureSettings LttpIssueSlipSignatureSettings? @relation("LttpIssueSlipSignatureSettingsUnit")
   lttpRecipientDefaultUser   LttpRecipientUnitDefaultUser? @relation("LttpRecipientDefaultRecipientUnit")
   userUnitTerms              UserUnitTerm[]
+  nvqlTerms                  NvqlTerm[]
   unitEntityForksSource  UnitEntityFork[] @relation("UnitEntityForkSource")
   unitEntityForksTarget  UnitEntityFork[] @relation("UnitEntityForkTarget")
   dataPolicyPeriods      UnitDataPolicyPeriod[]
@@ -1250,6 +1252,23 @@ model UserUnitTerm {
 
   @@unique([userId, effectiveDate])
   @@index([unitId, effectiveDate])
+}
+
+/// Nhiệm kỳ NVQL theo đơn vị cấp 2. startDate/endDate là ngày 01 của tháng; endDate null = đang giữ vai trò.
+/// Mỗi đơn vị tối đa 1 NVQL tại mỗi tháng (kiểm ở tầng ứng dụng). Không phụ thuộc type hiện tại của user.
+model NvqlTerm {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  unitId    Int
+  startDate DateTime  @db.Date
+  endDate   DateTime? @db.Date
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit      Unit      @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([unitId, startDate])
+  @@index([userId, startDate])
 }
 
 /// Người mua của một kho, hiệu lực từ `effectiveDate`. Phiếu có issueDate >= mốc lấy buyer của mốc mới nhất còn hiệu lực.

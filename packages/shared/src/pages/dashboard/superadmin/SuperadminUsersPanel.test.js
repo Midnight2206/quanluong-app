@@ -34,6 +34,9 @@ test("level-2 user editor can assign NVQL and month transfer", () => {
   assert.match(source, /userTypeLabel/);
   assert.match(source, /Hiệu lực từ tháng/);
   assert.match(source, /unitTerms/);
+  assert.match(source, /nvqlTerms/);
+  assert.match(source, /nvqlRoleChanged/);
+  assert.match(source, /NVQL từ/);
 });
 
 test("declares unitId state before deriving selected unit depth", () => {

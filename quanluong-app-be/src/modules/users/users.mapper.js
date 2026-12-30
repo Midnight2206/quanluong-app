@@ -66,6 +66,23 @@ function mapUser(user) {
               : String(term.effectiveDate ?? "").slice(0, 10),
         }))
       : [],
+    nvqlTerms: Array.isArray(user.nvqlTerms)
+      ? user.nvqlTerms.map((term) => ({
+          id: term.id,
+          unitId: term.unitId,
+          unitName: term.unit?.name ?? null,
+          startDate:
+            term.startDate instanceof Date
+              ? term.startDate.toISOString().slice(0, 10)
+              : String(term.startDate ?? "").slice(0, 10),
+          endDate:
+            term.endDate == null
+              ? null
+              : term.endDate instanceof Date
+                ? term.endDate.toISOString().slice(0, 10)
+                : String(term.endDate).slice(0, 10),
+        }))
+      : [],
   };
 }
 

@@ -5,6 +5,7 @@ import {
   firstOfMonthDate,
   originYearMonth,
   parseYearMonth,
+  previousYearMonth,
   resolveUnitIdAtDate,
 } from "./user-unit-term.js";
 
@@ -28,6 +29,12 @@ test("month milestone starts on day 01 — before that date keeps previous unit"
 
 test("firstOfMonthDate is always day 01 UTC", () => {
   assert.equal(firstOfMonthDate("2026-04").toISOString().slice(0, 10), "2026-04-01");
+});
+
+test("previousYearMonth rolls January back to December", () => {
+  assert.equal(previousYearMonth("2026-07"), "2026-06");
+  assert.equal(previousYearMonth("2026-01"), "2025-12");
+  assert.equal(previousYearMonth("bad"), null);
 });
 
 test("origin term is fixed 2000-01-01 so slips before account creation still resolve", () => {

@@ -7,7 +7,7 @@ process.env.SESSION_SECRET ||= "test-session-secret";
 
 const prismaRecipientDefaultFindMany = mock.fn(async () => []);
 const prismaUnitFindMany = mock.fn(async () => []);
-const prismaUserFindMany = mock.fn(async () => []);
+const prismaNvqlTermFindMany = mock.fn(async () => []);
 
 const prismaMock = {
   lttpRecipientUnitDefaultUser: {
@@ -16,8 +16,8 @@ const prismaMock = {
   unit: {
     findMany: prismaUnitFindMany,
   },
-  user: {
-    findMany: prismaUserFindMany,
+  nvqlTerm: {
+    findMany: prismaNvqlTermFindMany,
   },
 };
 
@@ -39,23 +39,31 @@ import {
   CHUNG_TU_CATEGORY_KEYS,
 } from "./chung-tu-category.constants.js";
 
-function nvqlUser({ id, unitId, fullName, rankAbbr = "", department = "", terms }) {
+function nvqlTerm({ id, unitId, fullName, rankAbbr = "", department = "", startDate = "2026-01-01", endDate = null }) {
   return {
-    id,
-    username: `nvql${id}`,
+    userId: id,
     unitId,
-    profile: { fullName, rankAbbr, department },
-    userUnitTerms: terms ?? [{ unitId, effectiveDate: "2026-01-01" }],
+    startDate,
+    endDate,
+    user: {
+      id,
+      username: `nvql${id}`,
+      unitId,
+      deletedAt: null,
+      isActive: true,
+      type: { name: "nvql" },
+      profile: { fullName, rankAbbr, department },
+    },
   };
 }
 
 test.beforeEach(() => {
   prismaRecipientDefaultFindMany.mock.resetCalls();
   prismaUnitFindMany.mock.resetCalls();
-  prismaUserFindMany.mock.resetCalls();
+  prismaNvqlTermFindMany.mock.resetCalls();
   prismaRecipientDefaultFindMany.mock.mockImplementation(async () => []);
   prismaUnitFindMany.mock.mockImplementation(async () => []);
-  prismaUserFindMany.mock.mockImplementation(async () => []);
+  prismaNvqlTermFindMany.mock.mockImplementation(async () => []);
 });
 
 test("mergeRecipientUnitFillFields writes recipient fill fields", () => {
@@ -76,8 +84,8 @@ test("mergeRecipientUnitFillFields writes recipient fill fields", () => {
 });
 
 test("loadRecipientUnitFillMap uses NVQL at month and unit address", async () => {
-  prismaUserFindMany.mock.mockImplementation(async () => [
-    nvqlUser({
+  prismaNvqlTermFindMany.mock.mockImplementation(async () => [
+    nvqlTerm({
       id: 1,
       unitId: 10,
       fullName: "Nguyễn Văn A",
@@ -100,8 +108,8 @@ test("loadRecipientUnitFillMap uses NVQL at month and unit address", async () =>
 });
 
 test("loadRecipientUnitFillMap signatureName falls back to name without rank", async () => {
-  prismaUserFindMany.mock.mockImplementation(async () => [
-    nvqlUser({ id: 2, unitId: 11, fullName: "Trần Thị B", department: "Kho A" }),
+  prismaNvqlTermFindMany.mock.mockImplementation(async () => [
+    nvqlTerm({ id: 2, unitId: 11, fullName: "Trần Thị B", department: "Kho A" }),
   ]);
   prismaUnitFindMany.mock.mockImplementation(async () => [{ id: 11, name: "Kho A" }]);
 
@@ -110,12 +118,12 @@ test("loadRecipientUnitFillMap signatureName falls back to name without rank", a
 });
 
 test("old slip prefers NVQL of that month over snapshot", async () => {
-  prismaUserFindMany.mock.mockImplementation(async () => [
-    nvqlUser({
+  prismaNvqlTermFindMany.mock.mockImplementation(async () => [
+    nvqlTerm({
       id: 1,
       unitId: 10,
       fullName: "NVQL tháng 1",
-      terms: [{ unitId: 10, effectiveDate: "2026-01-01" }],
+      startDate: "2026-01-01",
     }),
   ]);
   prismaUnitFindMany.mock.mockImplementation(async () => [{ id: 10, name: "Tiểu đoàn 1" }]);
@@ -129,7 +137,7 @@ test("old slip prefers NVQL of that month over snapshot", async () => {
 });
 
 test("slip falls back to snapshot when unit has no NVQL at that month", async () => {
-  prismaUserFindMany.mock.mockImplementation(async () => []);
+  prismaNvqlTermFindMany.mock.mockImplementation(async () => []);
   prismaUnitFindMany.mock.mockImplementation(async () => [{ id: 10, name: "Tiểu đoàn 1" }]);
   const fill = await resolveRecipientUnitFillForSlip({
     recipientUnitId: 10,
@@ -141,8 +149,8 @@ test("slip falls back to snapshot when unit has no NVQL at that month", async ()
 });
 
 test("attachRecipientUnitFillToMonthlyContexts fills by-day contexts", async () => {
-  prismaUserFindMany.mock.mockImplementation(async () => [
-    nvqlUser({
+  prismaNvqlTermFindMany.mock.mockImplementation(async () => [
+    nvqlTerm({
       id: 1,
       unitId: 10,
       fullName: "Nguyễn Văn A",
