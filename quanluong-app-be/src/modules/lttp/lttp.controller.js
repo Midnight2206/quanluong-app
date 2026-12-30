@@ -50,6 +50,8 @@ import {
   getWarehouseBuyerForUnit,
   putWarehouseBuyerForUnit,
   rewriteWarehouseSlipBuyers,
+  getWarehouseStorekeeperForUnit,
+  putWarehouseStorekeeperForUnit,
   resolveIssueSlipLine,
   resyncIssueSlipLinePricesFromEffectiveTable,
   updateIssueSlip,
@@ -954,6 +956,30 @@ async function putWarehouseBuyerController(req, res) {
   });
 }
 
+async function getWarehouseStorekeeperController(req, res) {
+  const data = await getWarehouseStorekeeperForUnit(
+    req.validatedQuery,
+    req.unitScope,
+    req.effectiveUnitIds,
+    req.dataScope,
+  );
+  return respondSuccess(res, { message: "Thủ kho hiệu lực theo tháng", data });
+}
+
+async function putWarehouseStorekeeperController(req, res) {
+  const data = await putWarehouseStorekeeperForUnit(
+    req.validatedBody,
+    req.unitScope,
+    req.effectiveUnitIds,
+    req.dataScope,
+    req.user,
+  );
+  return respondSuccess(res, {
+    message: "Đã lưu thủ kho từ tháng hiệu lực",
+    data,
+  });
+}
+
 async function rewriteWarehouseBuyerController(req, res) {
   const data = await rewriteWarehouseSlipBuyers(
     req.validatedBody,
@@ -1033,6 +1059,8 @@ export {
   getWarehouseBuyerController,
   putWarehouseBuyerController,
   rewriteWarehouseBuyerController,
+  getWarehouseStorekeeperController,
+  putWarehouseStorekeeperController,
   resolveIssueSlipLineController,
   resyncIssueSlipPricesController,
   updateIssueSlipController,

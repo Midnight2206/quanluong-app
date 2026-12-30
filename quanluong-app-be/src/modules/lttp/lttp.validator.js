@@ -430,6 +430,17 @@ const rewriteWarehouseBuyerBodySchema = z.object({
   userId: z.coerce.number().int().positive(),
 });
 
+const warehouseStorekeeperQuerySchema = z.object({
+  unitId: z.coerce.number().int().positive(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+const putWarehouseStorekeeperBodySchema = z.object({
+  unitId: z.coerce.number().int().positive(),
+  userId: z.coerce.number().int().positive(),
+  yearMonth: z.string().regex(/^\d{4}-\d{2}$/),
+});
+
 const lttpSupplierQuerySchema = z.object({
   unitId: z.coerce.number().int().positive(),
 });
@@ -517,6 +528,8 @@ export {
   warehouseBuyerQuerySchema,
   putWarehouseBuyerBodySchema,
   rewriteWarehouseBuyerBodySchema,
+  warehouseStorekeeperQuerySchema,
+  putWarehouseStorekeeperBodySchema,
   recipientDefaultByUnitQuerySchema,
   updateIssueSlipBodySchema,
   upsertIssueFormDefaultsBodySchema,

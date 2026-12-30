@@ -369,6 +369,33 @@ export function usePutLttpIssueSlipSignatureSettingsMutation() {
 }
 
 
+export function useGetLttpWarehouseStorekeeperQuery(unitId, date, options = {}) {
+  const { skip, ...rest } = options;
+  return useQuery({
+    queryKey: qk.lttp.warehouseStorekeeper(unitId, date),
+    queryFn: () =>
+      apiRequest({
+        url: "/lttp/warehouse-storekeeper",
+        method: "get",
+        params: { unitId, ...(date ? { date } : {}) },
+      }),
+    enabled: skip !== true && unitId != null && unitId !== "",
+    staleTime: 30 * 1000,
+    ...rest,
+  });
+}
+
+export function usePutLttpWarehouseStorekeeperMutation() {
+  const qc = useQueryClient();
+  return useWrappedMutation({
+    mutationFn: (body) =>
+      apiRequest({ url: "/lttp/warehouse-storekeeper", method: "put", data: body }),
+    onSuccess: () => {
+      invalidateLttpData(qc);
+    },
+  });
+}
+
 export function useGetLttpIssueSlipApproverAdminsQuery(unitId, options = {}) {
   const { skip, ...rest } = options;
   return useQuery({

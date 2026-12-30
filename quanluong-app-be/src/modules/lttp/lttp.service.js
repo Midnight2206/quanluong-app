@@ -22,6 +22,14 @@ import {
 } from "./lttp-warehouse-buyer.service.js";
 import { LTTP_ISSUE_SLIP_PRICE_KIND, LTTP_OTHER_GROUP_CODE } from "./lttp.constants.js";
 import { resolveNvqlRecipient } from "../../shared/users/nvql-recipient.service.js";
+import {
+  assignStorekeeperTerm,
+  listStorekeeperCandidates,
+  listStorekeeperHistory,
+  resolveLevel1UnitId,
+  resolveStorekeeperForUnitAtDate,
+} from "../../shared/users/storekeeper-term.service.js";
+import { parseYearMonth } from "../../shared/users/user-unit-term.js";
 
 const commodityInclude = {
   group: true,
@@ -1857,6 +1865,7 @@ async function listIssueSlips(
         asOfDate: mapped.issueDate,
       });
       mapped.recipientNameFromNvql = nvql.name || null;
+      mapped.recipientNvqlUserId = nvql.user?.id ?? null;
       if (nvql.name) {
         mapped.recipientDisplayName = nvql.name;
       }
@@ -2146,18 +2155,25 @@ async function getIssueSlipById(id, scope, effectiveUnitIds, dataScope, actor = 
     where: { unitId: slip.unitId },
   });
   let recipientNameFromNvql = null;
+  let recipientNvqlUserId = null;
   if (mapped.recipientUnitId != null) {
     const nvql = await resolveNvqlRecipient({
       unitId: mapped.recipientUnitId,
       asOfDate: mapped.issueDate,
     });
     recipientNameFromNvql = nvql.name || null;
+    recipientNvqlUserId = nvql.user?.id ?? null;
   }
+  const storekeeper = await resolveStorekeeperForUnitAtDate(mapped.unitId, mapped.issueDate);
   return {
     ...mapped,
     printSettings: mapIssueFormDefaultsRow(defaults),
     recipientNameFromNvql,
     recipientNameFromUnitDefault: recipientNameFromNvql,
+    recipientNvqlUserId,
+    storekeeperUserId: storekeeper.userId,
+    storekeeperAssigned: storekeeper.assigned,
+    storekeeperName: storekeeper.signatureName || storekeeper.name || null,
   };
 }
 
@@ -2935,6 +2951,62 @@ async function putWarehouseBuyerForUnit(
     effectiveDate,
     createdById,
   });
+}
+
+async function getWarehouseStorekeeperForUnit({ unitId, date }, scope, effectiveUnitIds, dataScope) {
+  assertLttpLogicalMatchesDataScope(unitId, dataScope);
+  assertUnitIdInScope(unitId, scope);
+  assertUnitInEffectiveBranch(unitId, effectiveUnitIds);
+  const asOf = date || undefined;
+  const resolved = await resolveStorekeeperForUnitAtDate(dataScope.storageUnitId, asOf);
+  const level1Id = (await resolveLevel1UnitId(dataScope.storageUnitId)) ?? dataScope.storageUnitId;
+  const [candidates, history] = await Promise.all([
+    listStorekeeperCandidates(level1Id),
+    listStorekeeperHistory(level1Id),
+  ]);
+  return {
+    unitId: level1Id,
+    ...resolved,
+    candidates,
+    history,
+  };
+}
+
+async function putWarehouseStorekeeperForUnit(
+  { unitId, userId, yearMonth },
+  scope,
+  effectiveUnitIds,
+  dataScope,
+  actor,
+) {
+  assertLttpLogicalMatchesDataScope(unitId, dataScope);
+  assertUnitIdInScope(unitId, scope);
+  assertUnitInEffectiveBranch(unitId, effectiveUnitIds);
+  const month = parseYearMonth(yearMonth);
+  if (!month) {
+    throw new AppError({
+      message: "Cần mốc tháng YYYY-MM (hiệu lực từ ngày 01).",
+      statusCode: 400,
+      code: ERROR_CODES.VALIDATION_ERROR,
+    });
+  }
+  const level1Id = (await resolveLevel1UnitId(dataScope.storageUnitId)) ?? dataScope.storageUnitId;
+  const assigned = await assignStorekeeperTerm({
+    userId,
+    unitId: level1Id,
+    yearMonth: month,
+    actor: {
+      typeName: actor?.type?.name ?? actor?.typeName ?? null,
+      unitId: actor?.unitId ?? actor?.unit?.id ?? null,
+      unitDepth: actor?.unit?.depth ?? actor?.unitDepth ?? null,
+    },
+  });
+  return getWarehouseStorekeeperForUnit(
+    { unitId, date: undefined },
+    scope,
+    effectiveUnitIds,
+    dataScope,
+  );
 }
 
 async function rewriteWarehouseSlipBuyers({ unitId, userId }, scope, effectiveUnitIds, dataScope) {
@@ -3774,6 +3846,8 @@ export {
   getWarehouseBuyerForUnit,
   putWarehouseBuyerForUnit,
   rewriteWarehouseSlipBuyers,
+  getWarehouseStorekeeperForUnit,
+  putWarehouseStorekeeperForUnit,
   resolveIssueSlipLine,
   resolveIssueSlipAiSuggestLine,
   assertIssueSlipWriteAccess,

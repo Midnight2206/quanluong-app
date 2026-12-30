@@ -633,7 +633,7 @@ export function ChungTuSignatureSettingsWorkspace({ categoryKey }) {
                             ? slotValue.key === "nguoi_giao"
                               ? "Slot khóa: tên người giao lấy tự động từ người mua BKMH."
                               : slotValue.key === "thu_kho"
-                                ? "Slot khóa: nhập tên thủ kho cố định."
+                                ? "Slot khóa: tên thủ kho theo tháng, hoặc tên tĩnh nếu chưa gán."
                                 : slotValue.key === "nguoi_nhan"
                                   ? "Slot khóa: tên người nhận lấy tự động từ dữ liệu LTTP."
                                   : "Slot khóa."

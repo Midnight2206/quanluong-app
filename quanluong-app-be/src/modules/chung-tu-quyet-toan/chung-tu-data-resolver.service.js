@@ -36,6 +36,7 @@ import {
 import { formatLyDoXuatKho } from "./chung-tu-pxk-ly-do.util.js";
 import { formatCanCuPnkText } from "./chung-tu-nl-field.js";
 import { SIGNATURE_CATALOG } from "./chung-tu-signature-catalog.js";
+import { attachPxkStorekeeperFill } from "./chung-tu-storekeeper-fill.service.js";
 
 const lineInclude = {
   commodity: { select: { id: true, code: true, name: true, measureUnit: true } },
@@ -1185,6 +1186,7 @@ export async function resolveChungTuContext({
       periodMonth: period.slice(0, 7),
       aggregationMode: CHUNG_TU_AGGREGATION_MODES.BY_DAY,
     });
+    await attachPxkStorekeeperFill(context, unitId);
     const hashPayload = {
       categoryKey,
       unitId,
@@ -1303,6 +1305,7 @@ export async function resolveChungTuContext({
         });
       }
       attachPxkSignatureExtraFields(monthly, { xuatTaiKho, diaDiem });
+      await attachPxkStorekeeperFill(monthly.rootContext, unitId);
     }
     const hashPayload = {
       categoryKey,
@@ -1355,6 +1358,9 @@ export async function resolveChungTuContext({
     aggregationMode: CHUNG_TU_AGGREGATION_MODES.BY_DAY,
     sheetKeyForContext: () => buildSheetKey({ kind: "by-day-bkmh", periodDate: d }),
   });
+  if (meta.key === CHUNG_TU_CATEGORY_KEYS.PHIEU_XUAT_KHO) {
+    await attachPxkStorekeeperFill(context, unitId);
+  }
   const hashPayload = {
     categoryKey,
     unitId,

@@ -566,6 +566,30 @@ const LTTP_ROUTE_DEFINITIONS = [
     },
   },
   {
+    key: "getWarehouseStorekeeper",
+    method: "GET",
+    module: LTTP_MODULE_NAME,
+    path: "/warehouse-storekeeper",
+    pathRoute: "/api/lttp/warehouse-storekeeper",
+    permission: {
+      code: LTTP_PERMISSIONS.ISSUE_SLIPS_READ,
+      name: "Thủ kho hiệu lực theo tháng (LTTP)",
+      description: "Thủ kho đơn vị cấp 1 đang áp dụng cho tháng của phiếu.",
+    },
+  },
+  {
+    key: "putWarehouseStorekeeper",
+    method: "PUT",
+    module: LTTP_MODULE_NAME,
+    path: "/warehouse-storekeeper",
+    pathRoute: "/api/lttp/warehouse-storekeeper",
+    permission: {
+      code: LTTP_PERMISSIONS.ISSUE_SLIPS_WRITE,
+      name: "Gán thủ kho theo tháng (LTTP)",
+      description: "Gán một user làm thủ kho đơn vị cấp 1 từ tháng hiệu lực, không đổi loại tài khoản.",
+    },
+  },
+  {
     key: "rewriteWarehouseBuyer",
     method: "POST",
     module: LTTP_MODULE_NAME,

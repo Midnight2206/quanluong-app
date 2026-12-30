@@ -13,6 +13,7 @@ import { useDraftPersist } from "@/hooks/useDraftPersist";
 import { notifyError, notifySuccess } from "@/services/notify";
 import { cn } from "@/utils/cn";
 import { fieldClass as inputClass } from "@/utils/fieldClass";
+import { LttpWarehouseStorekeeperCard } from "./LttpWarehouseStorekeeperCard";
 
 const lockedInputClass =
   "w-full cursor-not-allowed rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-sm text-muted-foreground";
@@ -335,6 +336,8 @@ export function LttpSignatureSettingsTab({
   const adminsList = Array.isArray(adminCandidates) ? adminCandidates : [];
 
   return (
+    <div className="space-y-4">
+      <LttpWarehouseStorekeeperCard unitId={unitId} canWrite={canWrite || canEditApprover} />
     <form data-local-commit-form="true" className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
       <p className="text-xs text-muted-foreground">
         Cấu hình theo đơn vị kho đang chọn.{" "}
@@ -556,5 +559,6 @@ export function LttpSignatureSettingsTab({
         )}
       </div>
     </form>
+    </div>
   );
 }

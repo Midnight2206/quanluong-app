@@ -337,6 +337,8 @@ async function renderToDocumentFolder(folderId, body = {}) {
     signatures = {},
     signatureDates = {},
     signatureBlock,
+    signatureImages,
+    signatureImageLayout,
   } = body;
   const payload = {
     template_id: templateId,
@@ -348,6 +350,12 @@ async function renderToDocumentFolder(folderId, body = {}) {
   };
   if (sortKey != null) payload.sort_key = sortKey;
   if (signatureBlock) payload.signature_block = signatureBlock;
+  if (signatureImages && typeof signatureImages === "object") {
+    payload.signature_images = signatureImages;
+  }
+  if (signatureImageLayout && typeof signatureImageLayout === "object") {
+    payload.signature_image_layout = signatureImageLayout;
+  }
   const response = await requestDocument(`/v1/folders/${folderId}/documents`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
